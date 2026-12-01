@@ -18,7 +18,7 @@
     "postinstall": "wxt prepare"
   },
   "dependencies": {
-    "@extport/sdk": "^0.0.11",
+    "@extport/sdk": "^0.0.12",
     "@liuli-util/async": "^3.7.0",
     "@rxliuli/vista": "^0.5.3",
     "@tailwindcss/vite": "^4.3.5",
