@@ -4,6 +4,7 @@ import { hideNavChat } from './plugins/hideNavChat'
 import { hideNavCalls } from './plugins/hideNavCalls'
 import { hideNavGrok } from './plugins/hideNavGrok'
 import { hideFloatingGrok } from './plugins/hideFloatingGrok'
+import { hideFloatingChat } from './plugins/hideFloatingChat'
 import { hideNavHistory } from './plugins/hideHistory'
 import { hideNavProfile } from './plugins/hideNavProfile'
 import { hideNavMore } from './plugins/hideNavMore'
@@ -18,6 +19,7 @@ const disabledByDefault = new Set(
     hideNavCalls(),
     hideNavGrok(),
     hideFloatingGrok(),
+    hideFloatingChat(),
     hideNavHistory(),
     hideNavProfile(),
     hideNavMore(),
