@@ -1,6 +1,7 @@
 import { getConfig } from '@/lib/config'
 import { cleanCSS } from '@/lib/css'
 import { plugins } from '@/lib/plugins'
+import { recordActiveDay } from '@/lib/review'
 
 export default defineContentScript({
   matches: ['https://x.com/**'],
@@ -13,14 +14,16 @@ export default defineContentScript({
       effects.forEach((it) => it())
       effects.length = 0
       // init
-      plugins
-        .filter((it) => config[it.name])
-        .forEach((it) => {
-          const r = it.init()
-          if (typeof r === 'function') {
-            effects.push(r)
-          }
-        })
+      const enabledPlugins = plugins.filter((it) => config[it.name])
+      enabledPlugins.forEach((it) => {
+        const r = it.init()
+        if (typeof r === 'function') {
+          effects.push(r)
+        }
+      })
+      if (enabledPlugins.length > 0) {
+        void recordActiveDay()
+      }
     }
 
     // observer

@@ -13,6 +13,7 @@ import {
 } from '@/components/ui/accordion'
 import { PluginOption } from '@/components/PluginOption'
 import { getFeatureUrl } from '@/lib/utils/featureUrl'
+import { ReviewPrompt } from './components/ReviewPrompt'
 
 const groupLabels: Record<keyof typeof pluginGroups, string> = {
   branding: 'Branding',
@@ -79,6 +80,7 @@ export function App() {
         <div>Loading...</div>
       ) : (
         <div className="space-y-3">
+          <ReviewPrompt />
           <Accordion type="single" collapsible defaultValue="leftNavigation">
             {(Object.keys(pluginGroups) as (keyof typeof pluginGroups)[]).map(
               (groupKey) => (
