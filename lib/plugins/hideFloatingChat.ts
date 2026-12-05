@@ -7,8 +7,11 @@ export function hideFloatingChat(): BasePlugin {
     description: 'Hide floating Chat button',
     init() {
       hideElement([
-        // Classic X: bottom-right floating Chat drawer (below the Grok drawer)
+        // Classic X: bottom-right floating Chat / legacy DM drawer (below the Grok drawer)
         '[data-testid="chat-drawer-root"]',
+        '[data-testid="DMDrawer"]',
+        // New X Relay frontend: floating Chat button/drawer container (leaves Grok untouched)
+        '[data-slot="xds-dock-window"]:has(> [data-slot="xds-dock-launcher"] svg[data-icon="icon-chat"])',
       ])
     },
   }
