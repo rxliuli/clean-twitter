@@ -1,7 +1,7 @@
 import { getConfig } from '@/lib/config'
 import { cleanCSS } from '@/lib/css'
 import { plugins } from '@/lib/plugins'
-import { recordActiveDay } from '@/lib/review'
+import { reviewPrompt } from '@/lib/review'
 
 export default defineContentScript({
   matches: ['https://x.com/**'],
@@ -22,7 +22,7 @@ export default defineContentScript({
         }
       })
       if (enabledPlugins.length > 0) {
-        void recordActiveDay()
+        void reviewPrompt.recordAction()
       }
     }
 

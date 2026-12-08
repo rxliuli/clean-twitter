@@ -1,16 +1,8 @@
+import { useReviewPrompt } from '@extport/sdk/react'
 import { Star, X } from 'lucide-react'
-import { useEffect, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
-import {
-  FEEDBACK_URL,
-  getReviewPromptMeta,
-  getStoreReviewUrl,
-  markReviewDismissed,
-  markReviewReviewed,
-  type ReviewPromptMeta,
-  snoozeReviewPrompt,
-} from '@/lib/review'
+import { FEEDBACK_URL, reviewPrompt } from '@/lib/review'
 
 async function openExternalUrl(url: string): Promise<void> {
   if (typeof browser !== 'undefined' && browser.tabs?.create) {
@@ -21,36 +13,16 @@ async function openExternalUrl(url: string): Promise<void> {
 }
 
 export function ReviewPrompt() {
-  const [meta, setMeta] = useState<ReviewPromptMeta | null>(null)
+  const { visible, canSnooze, reviewUrl } = useReviewPrompt(reviewPrompt)
 
-  useEffect(() => {
-    let cancelled = false
-    void (async () => {
-      const result = await getReviewPromptMeta()
-      if (!cancelled) {
-        setMeta(result)
-      }
-    })()
-    return () => {
-      cancelled = true
-    }
-  }, [])
-
-  if (!meta?.visible) {
+  if (!visible || !reviewUrl) {
     return null
   }
 
-  const reviewUrl = getStoreReviewUrl()
-
   async function handleRate() {
-    setMeta(null)
+    await reviewPrompt.markReviewed()
     try {
-      await markReviewReviewed()
-    } catch (error) {
-      console.error('Failed to persist review state', error)
-    }
-    try {
-      await openExternalUrl(reviewUrl)
+      await openExternalUrl(reviewUrl!)
     } catch (error) {
       console.error('Failed to open store review URL', error)
     }
@@ -62,20 +34,6 @@ export function ReviewPrompt() {
     } catch (error) {
       console.error('Failed to open feedback URL', error)
     }
-  }
-
-  function handleSnooze() {
-    setMeta(null)
-    void snoozeReviewPrompt().catch((error) => {
-      console.error('Failed to snooze review prompt', error)
-    })
-  }
-
-  function handleDismiss() {
-    setMeta(null)
-    void markReviewDismissed().catch((error) => {
-      console.error('Failed to dismiss review prompt', error)
-    })
   }
 
   return (
@@ -107,8 +65,12 @@ export function ReviewPrompt() {
         >
           Feedback
         </Button>
-        {meta.canSnooze && (
-          <Button variant="ghost" size="xs" onClick={handleSnooze}>
+        {canSnooze && (
+          <Button
+            variant="ghost"
+            size="xs"
+            onClick={() => void reviewPrompt.snooze()}
+          >
             Later
           </Button>
         )}
@@ -116,7 +78,7 @@ export function ReviewPrompt() {
       <Button
         variant="ghost"
         size="icon-xs"
-        onClick={handleDismiss}
+        onClick={() => void reviewPrompt.dismiss()}
         aria-label="Dismiss review prompt"
         title="Don't ask again"
         className="absolute top-2 right-2"

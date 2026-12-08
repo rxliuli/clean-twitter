@@ -1,7 +1,7 @@
-import { ensureReviewInstallTime } from '@/lib/review'
+import { reviewPrompt } from '@/lib/review'
 
 export default defineBackground(() => {
   browser.runtime.onInstalled.addListener(() => {
-    void ensureReviewInstallTime()
+    void reviewPrompt.ensureInstalled()
   })
 })
