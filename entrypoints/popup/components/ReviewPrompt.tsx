@@ -13,7 +13,7 @@ async function openExternalUrl(url: string): Promise<void> {
 }
 
 export function ReviewPrompt() {
-  const { visible, canSnooze, reviewUrl } = useReviewPrompt(reviewPrompt)
+  const { visible, reviewUrl } = useReviewPrompt(reviewPrompt)
 
   if (!visible || !reviewUrl) {
     return null
@@ -65,22 +65,13 @@ export function ReviewPrompt() {
         >
           Feedback
         </Button>
-        {canSnooze && (
-          <Button
-            variant="ghost"
-            size="xs"
-            onClick={() => void reviewPrompt.snooze()}
-          >
-            Later
-          </Button>
-        )}
       </div>
       <Button
         variant="ghost"
         size="icon-xs"
-        onClick={() => void reviewPrompt.dismiss()}
-        aria-label="Dismiss review prompt"
-        title="Don't ask again"
+        onClick={() => void reviewPrompt.snooze()}
+        aria-label="Close review prompt"
+        title="Close"
         className="absolute top-2 right-2"
       >
         <X className="h-3.5 w-3.5" />
