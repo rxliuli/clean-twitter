@@ -49,7 +49,7 @@ export function App() {
   const { config, set, loading } = useConfig()
 
   return (
-    <div className="min-w-[320px] space-y-4 p-4">
+    <div className="min-w-[320px] space-y-3 p-3">
       <header className="flex items-center justify-between">
         <h2 className="text-lg font-bold">Clean Twitter</h2>
         <div className="flex items-center gap-2">
@@ -79,32 +79,45 @@ export function App() {
       {loading ? (
         <div>Loading...</div>
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-2">
           <ReviewPrompt />
           <Accordion type="single" collapsible defaultValue="leftNavigation">
             {(Object.keys(pluginGroups) as (keyof typeof pluginGroups)[]).map(
-              (groupKey) => (
-                <AccordionItem key={groupKey} value={groupKey}>
-                  <AccordionTrigger>{groupLabels[groupKey]}</AccordionTrigger>
-                  <AccordionContent>
-                    <div className="space-y-3">
-                      {pluginGroups[groupKey].map((plugin) => (
-                        <PluginOption
-                          key={plugin.name}
-                          id={plugin.name}
-                          label={plugin.description}
-                          checked={config[plugin.name] ?? false}
-                          onCheckedChange={(checked) =>
-                            set({ [plugin.name]: checked })
-                          }
-                          platform={plugin.platform}
-                          screenshotUrl={getFeatureUrl(plugin.name)}
-                        />
-                      ))}
-                    </div>
-                  </AccordionContent>
-                </AccordionItem>
-              ),
+              (groupKey) => {
+                const groupPlugins = pluginGroups[groupKey]
+                const enabledCount = groupPlugins.filter(
+                  (plugin) => config[plugin.name],
+                ).length
+                return (
+                  <AccordionItem key={groupKey} value={groupKey}>
+                    <AccordionTrigger className="cursor-pointer items-center py-2.5 hover:no-underline [&>svg]:translate-y-0">
+                      <span className="flex items-center gap-2">
+                        <span>{groupLabels[groupKey]}</span>
+                        <span className="text-xs font-normal tabular-nums text-muted-foreground">
+                          {enabledCount}/{groupPlugins.length}
+                        </span>
+                      </span>
+                    </AccordionTrigger>
+                    <AccordionContent className="pb-3">
+                      <div className="space-y-2.5">
+                        {groupPlugins.map((plugin) => (
+                          <PluginOption
+                            key={plugin.name}
+                            id={plugin.name}
+                            label={plugin.description}
+                            checked={config[plugin.name] ?? false}
+                            onCheckedChange={(checked) =>
+                              set({ [plugin.name]: checked })
+                            }
+                            platform={plugin.platform}
+                            screenshotUrl={getFeatureUrl(plugin.name)}
+                          />
+                        ))}
+                      </div>
+                    </AccordionContent>
+                  </AccordionItem>
+                )
+              },
             )}
           </Accordion>
 
