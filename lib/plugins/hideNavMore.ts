@@ -5,6 +5,7 @@ export function hideNavMore(): BasePlugin {
   return {
     name: 'hideNavMore',
     description: 'More',
+    platform: 'desktop',
     init() {
       hideElement([
         // sidebar - More menu button

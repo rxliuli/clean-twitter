@@ -1,3 +1,4 @@
+import type { PluginPlatform } from '@/lib/plugins/plugin'
 import { Checkbox } from './ui/checkbox'
 import { Info, ExternalLink } from 'lucide-react'
 import {
@@ -11,6 +12,7 @@ interface PluginOptionProps {
   label: string
   checked: boolean
   onCheckedChange: (checked: boolean) => void
+  platform?: PluginPlatform
   tooltip?: string
   screenshotUrl?: string
 }
@@ -20,12 +22,13 @@ export function PluginOption({
   label,
   checked,
   onCheckedChange,
+  platform,
   tooltip,
   screenshotUrl,
 }: PluginOptionProps) {
   return (
-    <div className="flex items-center justify-between space-x-2">
-      <div className="flex items-center space-x-2 flex-1">
+    <div className="flex items-center justify-between gap-2">
+      <div className="flex items-center gap-2 min-w-0 flex-1">
         <Checkbox
           id={id}
           checked={checked}
@@ -38,6 +41,11 @@ export function PluginOption({
           {label}
         </label>
       </div>
+      {platform && (
+        <span className="shrink-0 rounded-full border border-border bg-muted px-1.5 py-0.5 text-[10px] font-medium leading-none text-muted-foreground">
+          {platform === 'desktop' ? 'Desktop only' : 'Mobile only'}
+        </span>
+      )}
       {tooltip && (
         <Tooltip>
           <TooltipTrigger asChild>

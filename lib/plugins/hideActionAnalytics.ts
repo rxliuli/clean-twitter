@@ -16,6 +16,7 @@ export function hideActionAnalytics(): BasePlugin {
         // New X Relay frontend
         'article div.min-w-0.flex-1:has(> a[href*="/status/"][href$="/analytics"])',
         'article a[href*="/status/"][href$="/analytics"]',
+        '[role="menu"] [role="menuitem"]:has(svg[data-icon="icon-feather-scatter-plot"])',
       ])
       hideElementOnMobile([
         // tweet actions
@@ -25,6 +26,7 @@ export function hideActionAnalytics(): BasePlugin {
         // New X Relay frontend
         'article div.min-w-0.flex-1:has(> a[href*="/status/"][href$="/analytics"])',
         'article a[href*="/status/"][href$="/analytics"]',
+        '[role="menu"] [role="menuitem"]:has(svg[data-icon="icon-feather-scatter-plot"])',
       ])
     },
   }

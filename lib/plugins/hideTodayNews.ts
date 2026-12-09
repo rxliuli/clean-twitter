@@ -1,4 +1,4 @@
-import { hideElement } from '../css'
+import { hideElement, hideVirtualListItem } from '../css'
 import type { BasePlugin } from './plugin'
 
 export function hideTodayNews(): BasePlugin {
@@ -18,6 +18,10 @@ export function hideTodayNews(): BasePlugin {
         selector + nextSelector.repeat(5),
         // New X Relay frontend: Today's News card in right sidebar
         'aside section:has(a[href^="/i/trending/"])',
+      ])
+      // New X Relay frontend: Today's News card inside Explore virtualized list
+      hideVirtualListItem([
+        'li[data-index]:has(a[href^="/i/trending/"]):not(:has(article))',
       ])
     },
   }

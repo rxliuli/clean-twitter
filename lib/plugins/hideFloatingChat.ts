@@ -5,6 +5,7 @@ export function hideFloatingChat(): BasePlugin {
   return {
     name: 'hideFloatingChat',
     description: 'Hide floating Chat button',
+    platform: 'desktop',
     init() {
       hideElement([
         // Classic X: bottom-right floating Chat / legacy DM drawer (below the Grok drawer)

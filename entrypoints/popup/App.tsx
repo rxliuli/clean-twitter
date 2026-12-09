@@ -97,6 +97,7 @@ export function App() {
                           onCheckedChange={(checked) =>
                             set({ [plugin.name]: checked })
                           }
+                          platform={plugin.platform}
                           screenshotUrl={getFeatureUrl(plugin.name)}
                         />
                       ))}

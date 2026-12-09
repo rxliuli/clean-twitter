@@ -5,6 +5,7 @@ export function hideRightSidebar(): BasePlugin {
   return {
     name: 'hideRightSidebar',
     description: 'Hide right sidebar',
+    platform: 'desktop',
     init() {
       hideElement([
         '[data-testid="sidebarColumn"] [aria-label][tabindex="0"] > div > div:nth-child(n+2)',

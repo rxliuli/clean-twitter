@@ -16,6 +16,24 @@ export function hideVirtualListItem(selectors: string[], tag?: string) {
   )
 }
 
+/**
+ * Hide a link item inside the New X mobile floating pill bottom navigation bar.
+ * Collapses the item's `flex-1` wrapper and moves the active pill highlight onto
+ * `a[aria-current="page"]`, because X's sliding indicator hardcodes `width: 20%`
+ * for 5 fixed slots.
+ */
+export function hideMobileBottomNavItem(hrefSelector: string, tag?: string) {
+  const pillNav = 'nav:has(> span.pointer-events-none > span)'
+  insertCSS(
+    [
+      `nav > div:has(> ${hrefSelector}:only-child), [role="navigation"] > div:has(> ${hrefSelector}:only-child) { display: none !important; }`,
+      `${pillNav} > span.pointer-events-none { display: none !important; }`,
+      `${pillNav} > div > a[aria-current="page"] { background-color: var(--x-fg-alpha-10, rgba(128, 128, 128, 0.15)) !important; }`,
+    ].join('\n'),
+    tag,
+  )
+}
+
 export function wrapCSSOnMobile(selector: string) {
   return `@media (max-width: 768px) { ${selector} }`
 }

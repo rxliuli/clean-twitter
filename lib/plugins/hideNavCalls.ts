@@ -5,6 +5,7 @@ export function hideNavCalls(): BasePlugin {
   return {
     name: 'hideNavCalls',
     description: 'Calls',
+    platform: 'desktop',
     init() {
       hideElement([
         // sidebar

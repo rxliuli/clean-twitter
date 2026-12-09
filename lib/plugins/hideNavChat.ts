@@ -1,4 +1,4 @@
-import { hideElement } from '../css'
+import { hideElement, hideMobileBottomNavItem } from '../css'
 import type { BasePlugin } from './plugin'
 
 export function hideNavChat(): BasePlugin {
@@ -7,6 +7,7 @@ export function hideNavChat(): BasePlugin {
     description: 'Chat',
     init() {
       hideElement(['[href="/i/chat"]'])
+      hideMobileBottomNavItem('a[href="/i/chat"]')
     },
   }
 }

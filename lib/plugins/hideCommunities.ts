@@ -12,6 +12,7 @@ export function hideNavCommunities(): BasePlugin {
         'nav > a[href$="/communities"]',
         // desktop dropdown menu
         '[data-testid="Dropdown"] > [href^="/i/communitynotes/noterequest/"]',
+        '[role="menu"] [role="menuitem"]:has(svg[data-icon="icon-megaphone"])',
         // mobile
         'div:has( > a[href$="/communities"])',
       ])

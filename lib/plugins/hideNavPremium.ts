@@ -10,6 +10,7 @@ export function hideNavPremium(): BasePlugin {
         '[data-testid="premium-hub-tab"]',
         '[href="/i/premium"]',
         '[href="/i/premium_sign_up"]',
+        '[href^="/i/premium-business"]',
         '[href="/i/verified-orgs-signup"]',
         '[href="/i/premium_tier_switch"]',
         'aside:has(>[href^="/i/premium_sign_up"])',

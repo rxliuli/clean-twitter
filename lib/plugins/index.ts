@@ -5,11 +5,9 @@ import { restoreLogo } from './restoreLogo'
 import { hideRightSidebar } from './hideRightSidebar'
 import { hideFloatingGrok } from './hideFloatingGrok'
 import { hideFloatingChat } from './hideFloatingChat'
+import { hideAppDownload } from './hideAppDownload'
 
 // Left Navigation
-import { hideNavHome } from './hideNavHome'
-import { hideNavExplore } from './hideNavExplore'
-import { hideNavNotifications } from './hideNavNotifications'
 import { hideNavFollow } from './hideNavFollow'
 import { hideNavArticles } from './hideNavArticles'
 import { hideNavChat } from './hideNavChat'
@@ -36,9 +34,7 @@ import { hideActionGrok } from './hideActionGrok'
 import { hideActionBookmarks } from './hideActionBookmarks'
 import { hideNavAds } from './hideNavAds'
 import { hideWhoToFollow } from './hideWhoToFollow'
-import { hideAppDownload } from './hideAppDownload'
 import { hideNotificationRecommendation } from './hideNotificationRecommendation'
-import { hideSpaceLive } from './hideSpaceLive'
 import { textMode } from './textMode'
 
 export const pluginGroups = {
@@ -47,11 +43,9 @@ export const pluginGroups = {
     hideRightSidebar(),
     hideFloatingGrok(),
     hideFloatingChat(),
+    hideAppDownload(),
   ],
   leftNavigation: [
-    // hideNavHome(),
-    // hideNavExplore(),
-    // hideNavNotifications(),
     hideNavFollow(),
     hideNavArticles(),
     hideNavChat(),
@@ -66,7 +60,6 @@ export const pluginGroups = {
     hideNavAds(),
     hideNavCreateSpace(),
     hideNavMore(),
-    hideAppDownload(),
   ],
   tweetActions: [
     hideActionGrok(),
@@ -80,7 +73,6 @@ export const pluginGroups = {
     hideTodayNews(),
     hideWhoToFollow(),
     hideNotificationRecommendation(),
-    hideSpaceLive(),
     textMode(),
   ],
 }

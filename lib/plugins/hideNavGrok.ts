@@ -1,4 +1,4 @@
-import { hideElement } from '../css'
+import { hideElement, hideMobileBottomNavItem } from '../css'
 import type { BasePlugin } from './plugin'
 
 export function hideNavGrok(): BasePlugin {
@@ -11,6 +11,7 @@ export function hideNavGrok(): BasePlugin {
         '[role="navigation"] > a[href="/i/grok"]',
         'nav > a[href="/i/grok"]',
       ])
+      hideMobileBottomNavItem('a[href="/i/grok"]')
     },
   }
 }
