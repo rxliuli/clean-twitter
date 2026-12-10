@@ -60,8 +60,8 @@ export function insertCSS(css: string, tag: string = '') {
   style.dataset.cleanTwitter = tag
   // 将 CSS 文本设置为 style 元素的内容
   style.textContent = css
-  // 将 style 元素添加到文档的 <head> 中
-  document.head.appendChild(style)
+  // 在 document_start 阶段 <head> 可能尚未解析出来，回退挂载到 <html> 以消除首屏闪烁
+  ;(document.head ?? document.documentElement)?.appendChild(style)
 }
 
 export function generateHideCSS(...selector: string[]) {

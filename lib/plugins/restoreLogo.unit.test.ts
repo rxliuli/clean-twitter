@@ -287,4 +287,75 @@ describe('restoreLogo plugin lifecycle', () => {
     )
     expect(replacementIcon.dataset.ctOrigHref).toBeUndefined()
   })
+
+  it('waits for <head> when initialized at document_start before <head> exists', () => {
+    const icon = createFakeLink({
+      rel: 'icon',
+      href: 'https://abs.twimg.com/favicons/twitter.3.ico',
+    })
+    const links = [icon]
+    const fakeDocumentElement = {} as unknown as HTMLElement
+    const fakeHead = createFakeDocument(links).head
+    const fakeDoc: Record<string, unknown> = {
+      head: null,
+      documentElement: fakeDocumentElement,
+      querySelector() {
+        return null
+      },
+      querySelectorAll() {
+        return []
+      },
+    }
+    globalThis.document = fakeDoc as unknown as Document
+
+    const observers: {
+      cb: MutationCallback
+      target: Node | null
+      disconnected: boolean
+    }[] = []
+
+    class FakeMutationObserver {
+      private record: {
+        cb: MutationCallback
+        target: Node | null
+        disconnected: boolean
+      }
+      constructor(cb: MutationCallback) {
+        this.record = { cb, target: null, disconnected: false }
+        observers.push(this.record)
+      }
+      observe(target: Node) {
+        this.record.target = target
+      }
+      disconnect() {
+        this.record.disconnected = true
+      }
+      takeRecords() {
+        return []
+      }
+    }
+    globalThis.MutationObserver =
+      FakeMutationObserver as unknown as typeof MutationObserver
+
+    const plugin = restoreLogo()
+    const cleanup = plugin.init() as () => void
+
+    expect(observers.length).toBe(1)
+    expect(observers[0]?.target).toBe(fakeDocumentElement)
+
+    // Simulate HTML parser inserting <head>
+    fakeDoc.head = fakeHead
+    observers[0]!.cb([], {} as MutationObserver)
+
+    expect(observers[0]?.disconnected).toBe(true)
+    expect(observers.length).toBe(2)
+    expect(observers[1]?.target).toBe(fakeHead)
+    expect(icon.getAttribute('href')).toBe(BIRD_FAVICON_URL)
+
+    cleanup()
+    expect(observers[1]?.disconnected).toBe(true)
+    expect(icon.getAttribute('href')).toBe(
+      'https://abs.twimg.com/favicons/twitter.3.ico',
+    )
+  })
 })

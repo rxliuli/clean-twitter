@@ -89,27 +89,58 @@ function isLinkNode(node: unknown): boolean {
 }
 
 function observeFaviconChanges(doc: Document = document): () => void {
-  if (!doc.head || typeof MutationObserver === 'undefined') {
+  if (typeof MutationObserver === 'undefined') {
     return () => {}
   }
-  const headObserver = new MutationObserver((mutations) => {
-    const hasLinkMutation = mutations.some((mutation) => {
-      if (mutation.type === 'attributes') {
-        return isLinkNode(mutation.target)
-      }
-      return [...mutation.addedNodes].some(isLinkNode)
-    })
-    if (hasLinkMutation) {
-      replaceFavicons(doc)
+
+  let activeObserver: MutationObserver | null = null
+  let disposed = false
+
+  const attachHeadObserver = (head: HTMLHeadElement) => {
+    if (disposed) {
+      return
     }
-  })
-  headObserver.observe(doc.head, {
-    childList: true,
-    subtree: true,
-    attributes: true,
-    attributeFilter: ['href', 'rel'],
-  })
-  return () => headObserver.disconnect()
+    activeObserver?.disconnect()
+    replaceFavicons(doc)
+    const headObserver = new MutationObserver((mutations) => {
+      const hasLinkMutation = mutations.some((mutation) => {
+        if (mutation.type === 'attributes') {
+          return isLinkNode(mutation.target)
+        }
+        return [...mutation.addedNodes].some(isLinkNode)
+      })
+      if (hasLinkMutation) {
+        replaceFavicons(doc)
+      }
+    })
+    headObserver.observe(head, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['href', 'rel'],
+    })
+    activeObserver = headObserver
+  }
+
+  if (doc.head) {
+    attachHeadObserver(doc.head)
+  } else if (doc.documentElement) {
+    const waitForHead = new MutationObserver(() => {
+      if (doc.head) {
+        attachHeadObserver(doc.head)
+      }
+    })
+    waitForHead.observe(doc.documentElement, {
+      childList: true,
+    })
+    activeObserver = waitForHead
+  }
+
+  return () => {
+    disposed = true
+    activeObserver?.disconnect()
+    activeObserver = null
+  }
 }
 
 function replaceSvgLogos(doc: Document = document) {
