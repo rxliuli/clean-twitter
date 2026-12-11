@@ -1,4 +1,8 @@
+import { cleanCSS, insertCSS } from '../css'
 import type { BasePlugin } from './plugin'
+
+const CSS_TAG = 'restoreLogo'
+const SVG_NS = 'http://www.w3.org/2000/svg'
 
 const BIRD_PATH =
   'M221.95 51.29c.15 2.17.15 4.34.15 6.53 0 66.73-50.8 143.69-143.69 143.69v-.04c-27.44.04-54.31-7.82-77.41-22.64 3.99.48 8 .72 12.02.73 22.74.02 44.83-7.61 62.72-21.66-21.61-.41-40.56-14.5-47.18-35.07 7.57 1.46 15.37 1.16 22.8-.87-23.56-4.76-40.51-25.46-40.51-49.5v-.64c7.02 3.91 14.88 6.08 22.92 6.32C11.58 63.31 4.74 33.79 18.14 10.71c25.64 31.55 63.47 50.73 104.08 52.76-4.07-17.54 1.49-35.92 14.61-48.25 20.34-19.12 52.33-18.14 71.45 2.19 11.31-2.23 22.15-6.38 32.07-12.26-3.77 11.69-11.66 21.62-22.2 27.93 10.01-1.18 19.79-3.86 29-7.95-6.78 10.16-15.32 19.01-25.2 26.16z'
@@ -20,6 +24,16 @@ const BIRD_FAVICON_URLS = new Set([
 const selector = [
   `svg:has(path[d="${CLASSIC_X_PATH}"]):not([data-clean-twitter="restore-logo"])`,
   'svg[data-icon="icon-logo-x"]:not([data-clean-twitter="restore-logo"])',
+].join(', ')
+
+// New X renders the desktop top-left brand icon as an animated multi-element SVG
+// (`viewBox="0 0 240 240"` with `<clipPath>` + `<rect>`) inside `<a aria-label="X" href="/home">`
+// without `data-icon="icon-logo-x"` or `role="heading"`. Hide the original SVG and insert a
+// sibling bird SVG instead of mutating `innerHTML` so React reconciliation stays intact.
+const compositeLogoSelector = [
+  'a[href="/home"][aria-label="X"] > svg:not([data-clean-twitter])',
+  'svg[viewBox="0 0 240 240"]:has(clipPath[id$="-slash"]):not([data-clean-twitter])',
+  '[role="heading"] > [href="/home"] svg:not([data-clean-twitter])',
 ].join(', ')
 
 export function isFaviconLink(el: Element): el is HTMLLinkElement {
@@ -143,7 +157,7 @@ function observeFaviconChanges(doc: Document = document): () => void {
   }
 }
 
-function replaceSvgLogos(doc: Document = document) {
+export function replaceSvgLogos(doc: Document = document) {
   const logos = [...doc.querySelectorAll(selector)] as SVGElement[]
   logos.forEach((it) => {
     const path = it.querySelector('path')
@@ -158,20 +172,40 @@ function replaceSvgLogos(doc: Document = document) {
     it.setAttribute('viewBox', '0 0 248 204')
   })
 
-  // happy new year logo
-  const logoGroup = doc.querySelector<SVGElement>(
-    '[role="heading"] > [href="/home"] svg:not([data-clean-twitter])',
-  )
-  if (logoGroup) {
-    logoGroup.dataset.ctOrigHtml = logoGroup.innerHTML
-    logoGroup.dataset.ctOrigViewBox = logoGroup.getAttribute('viewBox') ?? ''
-    logoGroup.setAttribute('data-clean-twitter', 'restore-logo-group')
-    logoGroup.setAttribute('viewBox', '0 0 248 204')
-    logoGroup.innerHTML = `<g><path d="${BIRD_PATH}" fill="#1d9bf0"></path></g>`
-  }
+  const compositeLogos = [
+    ...doc.querySelectorAll(compositeLogoSelector),
+  ] as SVGElement[]
+  compositeLogos.forEach((orig) => {
+    const bird = doc.createElementNS(SVG_NS, 'svg')
+    const origClass = orig.getAttribute('class')
+    if (origClass) {
+      bird.setAttribute('class', origClass)
+    }
+    const origWidth = orig.getAttribute('width')
+    if (origWidth) {
+      bird.setAttribute('width', origWidth)
+    }
+    const origHeight = orig.getAttribute('height')
+    if (origHeight) {
+      bird.setAttribute('height', origHeight)
+    }
+    bird.setAttribute('aria-hidden', 'true')
+    bird.setAttribute('viewBox', '0 0 248 204')
+    bird.setAttribute('data-clean-twitter', 'restore-logo-bird')
+
+    const path = doc.createElementNS(SVG_NS, 'path')
+    path.setAttribute('d', BIRD_PATH)
+    path.setAttribute('fill', '#1d9bf0')
+    bird.appendChild(path)
+
+    orig.dataset.ctOrigDisplay = orig.style.display
+    orig.style.display = 'none'
+    orig.setAttribute('data-clean-twitter', 'restore-logo-hidden')
+    orig.parentNode?.insertBefore(bird, orig.nextSibling)
+  })
 }
 
-function restoreSvgLogos(doc: Document = document) {
+export function restoreSvgLogos(doc: Document = document) {
   const logos = [
     ...doc.querySelectorAll('svg[data-clean-twitter="restore-logo"]'),
   ] as SVGElement[]
@@ -192,20 +226,16 @@ function restoreSvgLogos(doc: Document = document) {
     it.removeAttribute('data-clean-twitter')
   })
 
-  const logoGroups = [
-    ...doc.querySelectorAll('svg[data-clean-twitter="restore-logo-group"]'),
+  ;[
+    ...doc.querySelectorAll('svg[data-clean-twitter="restore-logo-bird"]'),
+  ].forEach((it) => it.remove())
+
+  const hiddenLogos = [
+    ...doc.querySelectorAll('svg[data-clean-twitter="restore-logo-hidden"]'),
   ] as SVGElement[]
-  logoGroups.forEach((it) => {
-    if (it.dataset.ctOrigHtml !== undefined) {
-      it.innerHTML = it.dataset.ctOrigHtml
-    }
-    if (it.dataset.ctOrigViewBox) {
-      it.setAttribute('viewBox', it.dataset.ctOrigViewBox)
-    } else {
-      it.removeAttribute('viewBox')
-    }
-    delete it.dataset.ctOrigHtml
-    delete it.dataset.ctOrigViewBox
+  hiddenLogos.forEach((it) => {
+    it.style.display = it.dataset.ctOrigDisplay ?? ''
+    delete it.dataset.ctOrigDisplay
     it.removeAttribute('data-clean-twitter')
   })
 }
@@ -215,11 +245,19 @@ export function restoreLogo(): BasePlugin {
     name: 'restoreLogo',
     description: 'Restore logo',
     init() {
+      insertCSS(
+        `${[
+          'a[href="/home"][aria-label="X"] > svg:not([data-clean-twitter="restore-logo"]):not([data-clean-twitter="restore-logo-bird"])',
+          'svg[viewBox="0 0 240 240"]:has(clipPath[id$="-slash"]):not([data-clean-twitter="restore-logo-bird"])',
+        ].join(',')}{ display: none !important; }`,
+        CSS_TAG,
+      )
       replaceSvgLogos()
       replaceFavicons()
       const disconnectHeadObserver = observeFaviconChanges()
       return () => {
         disconnectHeadObserver()
+        cleanCSS(CSS_TAG)
         restoreSvgLogos()
         restoreFavicons()
       }

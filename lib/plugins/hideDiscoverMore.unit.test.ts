@@ -1,5 +1,9 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { hideDiscoverMore, isStatusPathname } from './hideDiscoverMore'
+import {
+  STATUS_SECTION_ATTR,
+  hideDiscoverMore,
+  isStatusPathname,
+} from './hideDiscoverMore'
 
 interface FakeStyle {
   tagName: string
@@ -9,8 +13,38 @@ interface FakeStyle {
   remove(): void
 }
 
-function createFakeDom(initialPathname: string) {
+interface FakeSection {
+  tagName: 'SECTION'
+  attrs: Map<string, string>
+  getAttribute(name: string): string | null
+  setAttribute(name: string, value: string): void
+  removeAttribute(name: string): void
+  hasAttribute(name: string): boolean
+}
+
+function createFakeSection(): FakeSection {
+  const attrs = new Map<string, string>()
+  return {
+    tagName: 'SECTION',
+    attrs,
+    getAttribute(name: string) {
+      return attrs.get(name) ?? null
+    },
+    setAttribute(name: string, value: string) {
+      attrs.set(name, value)
+    },
+    removeAttribute(name: string) {
+      attrs.delete(name)
+    },
+    hasAttribute(name: string) {
+      return attrs.has(name)
+    },
+  }
+}
+
+function createFakeDom(initialPathname: string, initialSections: FakeSection[] = []) {
   const styles: FakeStyle[] = []
+  const sections: FakeSection[] = [...initialSections]
   const listeners = new Map<string, Set<() => void>>()
   const loc = { pathname: initialPathname }
 
@@ -54,6 +88,12 @@ function createFakeDom(initialPathname: string) {
       if (sel === 'style[data-clean-twitter]') {
         return styles.filter((s) => s.dataset.cleanTwitter !== undefined)
       }
+      if (sel === 'main section') {
+        return sections
+      }
+      if (sel === `section[${STATUS_SECTION_ATTR}]`) {
+        return sections.filter((s) => s.hasAttribute(STATUS_SECTION_ATTR))
+      }
       return []
     },
   }
@@ -71,7 +111,7 @@ function createFakeDom(initialPathname: string) {
     },
   }
 
-  return { doc, win, loc, styles, listeners }
+  return { doc, win, loc, styles, sections, listeners }
 }
 
 describe('isStatusPathname', () => {
@@ -102,8 +142,9 @@ describe('hideDiscoverMore plugin lifecycle', () => {
     globalThis.location = originalLocation
   })
 
-  it('injects CSS only on status routes and removes it when navigating away or cleaning up', () => {
-    const env = createFakeDom('/cloudflare')
+  it('keeps outgoing status section hidden during back-navigation transition and never tags non-status sections', () => {
+    const profileSection = createFakeSection()
+    const env = createFakeDom('/cloudflare', [profileSection])
     globalThis.document = env.doc as unknown as Document
     globalThis.window = env.win as unknown as Window & typeof globalThis
     globalThis.location = env.loc as unknown as Location
@@ -111,33 +152,53 @@ describe('hideDiscoverMore plugin lifecycle', () => {
     const plugin = hideDiscoverMore()
     const cleanup = plugin.init() as () => void
 
-    // Profile page: must not inject hideDiscoverMore CSS
-    expect(env.styles.length).toBe(0)
-
-    // SPA navigate to Tweet Detail
-    env.loc.pathname = '/nateberkopec/status/2130409180695793949'
-    plugin.observer?.()
+    // Scoped CSS is installed once, but Profile section must not be tagged
     expect(env.styles.length).toBe(2)
     expect(
-      env.styles.every((s) => s.dataset.cleanTwitter === 'hideDiscoverMore'),
+      env.styles.every(
+        (s) =>
+          s.dataset.cleanTwitter === 'hideDiscoverMore' &&
+          s.textContent?.includes(`section[${STATUS_SECTION_ATTR}="1"]`),
+      ),
     ).toBe(true)
+    expect(profileSection.hasAttribute(STATUS_SECTION_ATTR)).toBe(false)
 
-    // Repeated observer calls must not duplicate styles
+    // Forward SPA transition: URL changes to /status/... before React unmounts profileSection
+    env.loc.pathname = '/nateberkopec/status/2130409180695793949'
     plugin.observer?.()
+    expect(profileSection.hasAttribute(STATUS_SECTION_ATTR)).toBe(false)
+
+    // React unmounts profileSection and mounts a new statusSection
+    const statusSection = createFakeSection()
+    env.sections.splice(0, env.sections.length, statusSection)
+    plugin.observer?.()
+    expect(statusSection.getAttribute(STATUS_SECTION_ATTR)).toBe('1')
     expect(env.styles.length).toBe(2)
 
-    // Navigate back to Explore via popstate: removes styles immediately
-    env.loc.pathname = '/explore'
+    // Back navigation via popstate: URL becomes /home while statusSection is STILL mounted
+    // Outgoing statusSection must remain tagged and CSS must remain active to prevent flicker
+    env.loc.pathname = '/home'
     env.win.dispatch('popstate')
-    expect(env.styles.length).toBe(0)
-
-    // Re-enter status page and disable plugin via cleanup
-    env.loc.pathname = '/supabase/status/2130679254220488967'
     plugin.observer?.()
+    expect(statusSection.getAttribute(STATUS_SECTION_ATTR)).toBe('1')
     expect(env.styles.length).toBe(2)
+
+    // React finishes transitioning: unmounts statusSection and mounts homeSection
+    const homeSection = createFakeSection()
+    env.sections.splice(0, env.sections.length, homeSection)
+    plugin.observer?.()
+    expect(homeSection.hasAttribute(STATUS_SECTION_ATTR)).toBe(false)
+
+    // Re-enter another status page and verify cleanup removes both CSS and section attr
+    env.loc.pathname = '/supabase/status/2130679254220488967'
+    const statusSection2 = createFakeSection()
+    env.sections.splice(0, env.sections.length, statusSection2)
+    plugin.observer?.()
+    expect(statusSection2.getAttribute(STATUS_SECTION_ATTR)).toBe('1')
 
     cleanup()
     expect(env.styles.length).toBe(0)
+    expect(statusSection2.hasAttribute(STATUS_SECTION_ATTR)).toBe(false)
     expect(env.listeners.get('popstate')?.size ?? 0).toBe(0)
   })
 })

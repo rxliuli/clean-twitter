@@ -6,19 +6,39 @@ import {
   isBirdFaviconHref,
   isFaviconLink,
   replaceFavicons,
+  replaceSvgLogos,
   restoreFavicons,
   restoreLogo,
+  restoreSvgLogos,
 } from './restoreLogo'
 
-interface FakeLink {
+interface FakeStyle {
   tagName: string
   dataset: Record<string, string | undefined>
+  textContent: string | null
+  remove(): void
+}
+
+interface FakeNode {
+  tagName: string
+  attrs: Map<string, string>
+  dataset: Record<string, string | undefined>
+  style: Record<string, string>
+  children: FakeNode[]
+  parentNode: FakeNode | null
+  readonly nextSibling: FakeNode | null
   getAttribute(name: string): string | null
   setAttribute(name: string, value: string): void
   removeAttribute(name: string): void
+  appendChild(child: FakeNode): FakeNode
+  insertBefore(child: FakeNode, ref: FakeNode | null): FakeNode
+  remove(): void
 }
 
-function createFakeLink(attrs: Record<string, string>, tagName = 'LINK'): FakeLink {
+function createFakeNode(
+  tagName: string,
+  attrs: Record<string, string> = {},
+): FakeNode {
   const map = new Map<string, string>(Object.entries(attrs))
   const dataset: Record<string, string | undefined> = new Proxy(
     {},
@@ -42,9 +62,18 @@ function createFakeLink(attrs: Record<string, string>, tagName = 'LINK'): FakeLi
       },
     },
   )
-  return {
-    tagName,
+  const node: FakeNode = {
+    tagName: tagName.toUpperCase(),
+    attrs: map,
     dataset,
+    style: { display: '' },
+    children: [],
+    parentNode: null,
+    get nextSibling() {
+      if (!this.parentNode) return null
+      const idx = this.parentNode.children.indexOf(this)
+      return idx >= 0 ? (this.parentNode.children[idx + 1] ?? null) : null
+    },
     getAttribute(name: string) {
       return map.get(name) ?? null
     },
@@ -54,11 +83,68 @@ function createFakeLink(attrs: Record<string, string>, tagName = 'LINK'): FakeLi
     removeAttribute(name: string) {
       map.delete(name)
     },
+    appendChild(child: FakeNode) {
+      child.parentNode = this
+      this.children.push(child)
+      return child
+    },
+    insertBefore(child: FakeNode, ref: FakeNode | null) {
+      child.parentNode = this
+      const idx = ref ? this.children.indexOf(ref) : -1
+      if (idx >= 0) {
+        this.children.splice(idx, 0, child)
+      } else {
+        this.children.push(child)
+      }
+      return child
+    },
+    remove() {
+      if (!this.parentNode) return
+      const idx = this.parentNode.children.indexOf(this)
+      if (idx >= 0) this.parentNode.children.splice(idx, 1)
+      this.parentNode = null
+    },
   }
+  return node
 }
 
-function createFakeDocument(links: FakeLink[]) {
+interface FakeLink {
+  tagName: string
+  dataset: Record<string, string | undefined>
+  getAttribute(name: string): string | null
+  setAttribute(name: string, value: string): void
+  removeAttribute(name: string): void
+}
+
+function createFakeLink(attrs: Record<string, string>, tagName = 'LINK'): FakeLink {
+  return createFakeNode(tagName, attrs)
+}
+
+function createFakeDocument(
+  links: FakeLink[],
+  compositeContainer?: FakeNode,
+) {
+  const styles: FakeStyle[] = []
+
+  const makeStyle = (): FakeStyle => {
+    const dataset: Record<string, string | undefined> = {}
+    const style: FakeStyle = {
+      tagName: 'STYLE',
+      dataset,
+      textContent: null,
+      remove() {
+        const idx = styles.indexOf(this)
+        if (idx >= 0) styles.splice(idx, 1)
+      },
+    }
+    return style
+  }
+
   const head = {
+    appendChild(el: FakeStyle) {
+      styles.push(el)
+      return el
+    },
     querySelectorAll(sel: string) {
       if (sel === 'link[rel]') {
         return links.filter(
@@ -75,15 +161,51 @@ function createFakeDocument(links: FakeLink[]) {
       return []
     },
   }
+
+  const allSvgs = () =>
+    compositeContainer
+      ? compositeContainer.children.filter((c) => c.tagName === 'SVG')
+      : []
+
   return {
     head,
+    styles,
+    createElement(tag: string) {
+      if (tag.toLowerCase() === 'style') {
+        return makeStyle()
+      }
+      return createFakeNode(tag)
+    },
+    createElementNS(_ns: string, tag: string) {
+      return createFakeNode(tag)
+    },
     querySelector() {
       return null
     },
-    querySelectorAll() {
+    querySelectorAll(sel: string) {
+      const m = sel.match(/^style\[data-clean-twitter="([^"]*)"\]$/)
+      if (m) {
+        return styles.filter((s) => s.dataset.cleanTwitter === m[1])
+      }
+      if (sel === 'style[data-clean-twitter]') {
+        return styles.filter((s) => s.dataset.cleanTwitter !== undefined)
+      }
+      if (sel.includes('a[href="/home"][aria-label="X"]')) {
+        return allSvgs().filter((s) => s.getAttribute('data-clean-twitter') === null)
+      }
+      if (sel === 'svg[data-clean-twitter="restore-logo-bird"]') {
+        return allSvgs().filter(
+          (s) => s.getAttribute('data-clean-twitter') === 'restore-logo-bird',
+        )
+      }
+      if (sel === 'svg[data-clean-twitter="restore-logo-hidden"]') {
+        return allSvgs().filter(
+          (s) => s.getAttribute('data-clean-twitter') === 'restore-logo-hidden',
+        )
+      }
       return []
     },
-  } as unknown as Document
+  } as unknown as Document & { styles: FakeStyle[] }
 }
 
 describe('restoreLogo favicon helpers', () => {
@@ -294,17 +416,24 @@ describe('restoreLogo plugin lifecycle', () => {
       href: 'https://abs.twimg.com/favicons/twitter.3.ico',
     })
     const links = [icon]
-    const fakeDocumentElement = {} as unknown as HTMLElement
-    const fakeHead = createFakeDocument(links).head
+    const docWithHead = createFakeDocument(links)
+    const appendedToHtml: unknown[] = []
+    const fakeDocumentElement = {
+      appendChild(el: unknown) {
+        appendedToHtml.push(el)
+        return el
+      },
+    } as unknown as HTMLElement
+    const fakeHead = docWithHead.head
     const fakeDoc: Record<string, unknown> = {
       head: null,
       documentElement: fakeDocumentElement,
+      createElement: docWithHead.createElement.bind(docWithHead),
+      createElementNS: docWithHead.createElementNS.bind(docWithHead),
       querySelector() {
         return null
       },
-      querySelectorAll() {
-        return []
-      },
+      querySelectorAll: docWithHead.querySelectorAll.bind(docWithHead),
     }
     globalThis.document = fakeDoc as unknown as Document
 
@@ -340,6 +469,7 @@ describe('restoreLogo plugin lifecycle', () => {
     const plugin = restoreLogo()
     const cleanup = plugin.init() as () => void
 
+    expect(appendedToHtml.length).toBe(1)
     expect(observers.length).toBe(1)
     expect(observers[0]?.target).toBe(fakeDocumentElement)
 
@@ -357,5 +487,48 @@ describe('restoreLogo plugin lifecycle', () => {
     expect(icon.getAttribute('href')).toBe(
       'https://abs.twimg.com/favicons/twitter.3.ico',
     )
+  })
+
+  it('replaces New X animated top-left X SVG with a sibling bird SVG without mutating original children and restores cleanly', () => {
+    const anchor = createFakeNode('a', { href: '/home', 'aria-label': 'X' })
+    const origSvg = createFakeNode('svg', {
+      'aria-hidden': 'true',
+      class: 'size-[30px]',
+      viewBox: '0 0 240 240',
+    })
+    const defs = createFakeNode('defs')
+    origSvg.appendChild(defs)
+    anchor.appendChild(origSvg)
+
+    const doc = createFakeDocument([], anchor)
+    globalThis.document = doc
+
+    replaceSvgLogos(doc)
+
+    // Original SVG is hidden in place with its React-managed children untouched
+    expect(origSvg.style.display).toBe('none')
+    expect(origSvg.getAttribute('data-clean-twitter')).toBe('restore-logo-hidden')
+    expect(origSvg.children).toEqual([defs])
+
+    // Sibling bird SVG is inserted right after original SVG with matching sizing class
+    expect(anchor.children.length).toBe(2)
+    const birdSvg = anchor.children[1]!
+    expect(birdSvg.tagName).toBe('SVG')
+    expect(birdSvg.getAttribute('class')).toBe('size-[30px]')
+    expect(birdSvg.getAttribute('viewBox')).toBe('0 0 248 204')
+    expect(birdSvg.getAttribute('data-clean-twitter')).toBe('restore-logo-bird')
+    expect(birdSvg.children.length).toBe(1)
+    expect(birdSvg.children[0]!.getAttribute('fill')).toBe('#1d9bf0')
+
+    // Repeated observer runs are idempotent
+    replaceSvgLogos(doc)
+    expect(anchor.children.length).toBe(2)
+
+    // Restoring removes the sibling bird SVG and restores the original SVG display
+    restoreSvgLogos(doc)
+    expect(anchor.children).toEqual([origSvg])
+    expect(origSvg.style.display).toBe('')
+    expect(origSvg.getAttribute('data-clean-twitter')).toBeNull()
+    expect(origSvg.dataset.ctOrigDisplay).toBeUndefined()
   })
 })
