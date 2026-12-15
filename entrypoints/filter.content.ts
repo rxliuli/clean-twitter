@@ -1,6 +1,9 @@
 import { eventMessager } from '@/lib/event-message'
 import { textMode } from '@/lib/plugins/textMode'
-import { stripHomeTimelineMedia } from '@/lib/utils/stripTweetMedia'
+import {
+  collectMediaTweetIds,
+  stripHomeTimelineMedia,
+} from '@/lib/utils/stripTweetMedia'
 import { interceptFetch, interceptXHR, Vista } from '@rxliuli/vista'
 
 const AD_ATTR = 'data-clean-twitter-ad'
@@ -66,6 +69,10 @@ export default defineContentScript({
     // 2. Intercept HomeTimeline / HomeLatestTimeline (Classic & New X) for textMode
     // Keep the interceptor alive so toggling textMode in the popup takes effect immediately
     // on subsequent tab switches / pagination without requiring a hard reload.
+    // Remember tweets whose media was already legitimately loaded off /home (e.g. TweetDetail,
+    // media viewer, profile, notifications) in this SPA session so subsequent /home prefetches
+    // (`TweetResultByRestId`) or timeline refetches don't overwrite them back to empty media.
+    const revealedTweetIds = new Set<string>()
     const vista = new Vista([interceptFetch, interceptXHR])
     const textModeKey = textMode().name
     vista.use(async (c, next) => {
@@ -80,7 +87,9 @@ export default defineContentScript({
       const onHomePage = location.pathname === '/home' || location.pathname === '/'
       const isHomeTweetRefetch =
         onHomePage && /\/TweetResultByRestId(?:Query)?$/i.test(pathname)
-      if (!isHomeTimeline && !isHomeTweetRefetch) {
+      const isNonHomeGraphql =
+        !onHomePage && !isHomeTimeline && /\/graphql\//i.test(pathname)
+      if (!isHomeTimeline && !isHomeTweetRefetch && !isNonHomeGraphql) {
         return
       }
       let enabled = false
@@ -93,9 +102,20 @@ export default defineContentScript({
       if (!enabled) {
         return
       }
+      if (isNonHomeGraphql) {
+        try {
+          if (c.res.ok && c.res.headers.get('content-type')?.includes('json')) {
+            const json = await c.res.clone().json()
+            collectMediaTweetIds(json, revealedTweetIds)
+          }
+        } catch {
+          // Non-JSON or aborted response: ignore
+        }
+        return
+      }
       try {
         const json = await c.res.clone().json()
-        stripHomeTimelineMedia(json)
+        stripHomeTimelineMedia(json, { preservedTweetIds: revealedTweetIds })
         const headers = new Headers(c.res.headers)
         headers.delete('content-length')
         headers.delete('content-encoding')

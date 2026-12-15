@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import HomeTimeline from './assets/HomeTimeline.json'
 import HomeLatestTimeline from './assets/HomeLatestTimeline.json'
-import { stripHomeTimelineMedia } from './stripTweetMedia'
+import {
+  collectMediaTweetIds,
+  stripHomeTimelineMedia,
+} from './stripTweetMedia'
 
 function clone<T>(v: T): T {
   return JSON.parse(JSON.stringify(v))
@@ -248,5 +251,244 @@ describe('stripHomeTimelineMedia', () => {
     expect(
       singleTweetPayload.data.tweet_result_by_rest_id.result.quoted_tweet_results.result.media_entities2,
     ).toEqual([])
+  })
+
+  it('restores clickable pic.x.com short links in New X Relay tweets including emoji code points, captionless media, and note_tweet', () => {
+    const emojiText = 'ai坦克大战\n\n我豆姐怎么开局就被秒了🤣🤣 https://t.co/zD4b3CF17L'
+    const emojiChars = Array.from(emojiText)
+    const tcoStart = emojiChars.indexOf('h')
+    const tcoEnd = emojiChars.length
+
+    const captionlessUrl = 'https://t.co/PureImg01'
+    const longDetailsText = 'preview text https://t.co/NoteMedia1'
+    const longUrlStart = Array.from('preview text ').length
+    const longUrlEnd = Array.from(longDetailsText).length
+
+    const payload: any = {
+      data: {
+        home: {
+          home_timeline_urt: {
+            instructions: [
+              {
+                __typename: 'TimelineAddEntries',
+                entries: [
+                  {
+                    content: {
+                      __typename: 'TimelineTimelineItem',
+                      itemContent: {
+                        tweet_results: {
+                          result: {
+                            __typename: 'Tweet',
+                            rest_id: '1001',
+                            details: {
+                              full_text: emojiText,
+                              display_text_range: [0, tcoStart - 1],
+                            },
+                            url_entities: [],
+                            media_entities2: [
+                              {
+                                type: 'video',
+                                expanded_url: 'https://x.com/u/status/1001/video/1',
+                                indices: [tcoStart, tcoEnd],
+                              },
+                            ],
+                          },
+                        },
+                      },
+                    },
+                  },
+                  {
+                    content: {
+                      __typename: 'TimelineTimelineItem',
+                      itemContent: {
+                        tweet_results: {
+                          result: {
+                            __typename: 'Tweet',
+                            rest_id: '1002',
+                            details: {
+                              full_text: captionlessUrl,
+                              display_text_range: [0, 0],
+                            },
+                            url_entities: [],
+                            legacy: {
+                              entities: {
+                                media: [
+                                  {
+                                    expanded_url: 'https://x.com/u/status/1002/photo/1',
+                                  },
+                                ],
+                              },
+                            },
+                            media_entities2: [
+                              {
+                                type: 'photo',
+                                expanded_url: null,
+                                indices: [0, captionlessUrl.length],
+                              },
+                            ],
+                          },
+                        },
+                      },
+                    },
+                  },
+                  {
+                    content: {
+                      __typename: 'TimelineTimelineItem',
+                      itemContent: {
+                        tweet_results: {
+                          result: {
+                            __typename: 'Tweet',
+                            rest_id: '1003',
+                            details: {
+                              full_text: longDetailsText,
+                              display_text_range: [0, longUrlStart - 1],
+                            },
+                            url_entities: [],
+                            media_entities2: [
+                              {
+                                type: 'photo',
+                                expanded_url: 'https://x.com/u/status/1003/photo/1',
+                                indices: [longUrlStart, longUrlEnd],
+                              },
+                            ],
+                            note_tweet: {
+                              note_tweet_results: {
+                                result: {
+                                  text: 'Full long post body without trailing media link',
+                                  entity_set: { urls: [] },
+                                },
+                              },
+                            },
+                          },
+                        },
+                      },
+                    },
+                  },
+                ],
+              },
+            ],
+          },
+        },
+      },
+    }
+
+    stripHomeTimelineMedia(payload)
+    const entries = payload.data.home.home_timeline_urt.instructions[0].entries
+
+    const t1 = entries[0].content.itemContent.tweet_results.result
+    expect(t1.media_entities2).toEqual([])
+    expect(t1.details.display_text_range).toEqual([0, tcoEnd])
+    expect(t1.url_entities).toEqual([
+      {
+        __typename: 'UrlsEntity',
+        display_url: 'pic.x.com/zD4b3CF17L',
+        expanded_url: 'https://x.com/u/status/1001/video/1',
+        indices: [tcoStart, tcoEnd],
+        url: 'https://t.co/zD4b3CF17L',
+      },
+    ])
+
+    const t2 = entries[1].content.itemContent.tweet_results.result
+    expect(t2.media_entities2).toEqual([])
+    expect(t2.details.display_text_range).toEqual([0, captionlessUrl.length])
+    expect(t2.url_entities).toEqual([
+      {
+        __typename: 'UrlsEntity',
+        display_url: 'pic.x.com/PureImg01',
+        expanded_url: 'https://x.com/u/status/1002/photo/1',
+        indices: [0, captionlessUrl.length],
+        url: captionlessUrl,
+      },
+    ])
+
+    const t3 = entries[2].content.itemContent.tweet_results.result
+    expect(t3.media_entities2).toEqual([])
+    const noteRes = t3.note_tweet.note_tweet_results.result
+    expect(noteRes.text).toBe(
+      'Full long post body without trailing media link https://t.co/NoteMedia1',
+    )
+    expect(noteRes.entity_set.urls).toEqual([
+      {
+        __typename: 'UrlsEntity',
+        display_url: 'pic.x.com/NoteMedia1',
+        expanded_url: 'https://x.com/u/status/1003/photo/1',
+        indices: [48, 71],
+        url: 'https://t.co/NoteMedia1',
+      },
+    ])
+  })
+
+  it('collects revealed media tweet IDs and preserves them during HomeTimeline/TweetResultByRestId stripping', () => {
+    const detailPayload = {
+      data: {
+        tweet_result_by_rest_id: {
+          result: {
+            __typename: 'Tweet',
+            rest_id: '2001',
+            media_entities2: [{ type: 'photo', indices: [5, 28] }],
+            quoted_tweet_results: {
+              result: {
+                __typename: 'Tweet',
+                rest_id: '2002',
+                media_entities2: [],
+                card: { legacy: { name: 'poll2choice_text_only' } },
+              },
+            },
+          },
+        },
+      },
+    }
+
+    const revealed = collectMediaTweetIds(detailPayload)
+    expect(revealed.has('2001')).toBe(true)
+    expect(revealed.has('2002')).toBe(false)
+
+    // Subsequent TweetResultByRestId prefetch on /home for already-viewed 2001 must keep its media,
+    // while an unviewed nested quoted tweet 2003 is still stripped with its short link restored.
+    const refetchPayload: any = {
+      data: {
+        tweet_result_by_rest_id: {
+          result: {
+            __typename: 'Tweet',
+            rest_id: '2001',
+            details: { full_text: 'hello https://t.co/KeepMe0001', display_text_range: [0, 5] },
+            url_entities: [],
+            media_entities2: [
+              {
+                type: 'photo',
+                expanded_url: 'https://x.com/u/status/2001/photo/1',
+                indices: [6, 29],
+              },
+            ],
+            quoted_tweet_results: {
+              result: {
+                __typename: 'Tweet',
+                rest_id: '2003',
+                details: { full_text: 'quote https://t.co/StripMe001', display_text_range: [0, 5] },
+                url_entities: [],
+                media_entities2: [
+                  {
+                    type: 'photo',
+                    expanded_url: 'https://x.com/u/status/2003/photo/1',
+                    indices: [6, 29],
+                  },
+                ],
+              },
+            },
+          },
+        },
+      },
+    }
+
+    stripHomeTimelineMedia(refetchPayload, { preservedTweetIds: revealed })
+    const outer = refetchPayload.data.tweet_result_by_rest_id.result
+    expect(outer.media_entities2).toHaveLength(1)
+    expect(outer.details.display_text_range).toEqual([0, 5])
+    expect(outer.url_entities).toEqual([])
+
+    const inner = outer.quoted_tweet_results.result
+    expect(inner.media_entities2).toEqual([])
+    expect(inner.details.display_text_range).toEqual([0, 29])
+    expect(inner.url_entities[0].display_url).toBe('pic.x.com/StripMe001')
   })
 })
