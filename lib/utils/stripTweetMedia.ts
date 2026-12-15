@@ -4,6 +4,34 @@ export interface StripHomeTimelineMediaOptions {
   preservedTweetIds?: ReadonlySet<string>
 }
 
+export function getStatusIdFromPathname(pathname: string): string | null {
+  const match = pathname.match(/\/status\/(\d+)(?:\/|$)/)
+  return match?.[1] ?? null
+}
+
+export function getTweetRestIdFromRequestUrl(url: string): string | null {
+  try {
+    const parsed = new URL(url, 'https://x.com')
+    const rawVars = parsed.searchParams.get('variables')
+    if (!rawVars) return null
+    const vars = JSON.parse(rawVars) as Record<string, unknown>
+    const id = vars.restId ?? vars.tweetId ?? vars.rest_id ?? vars.tweet_id
+    return typeof id === 'string' && id ? id : null
+  } catch {
+    return null
+  }
+}
+
+export function isMatchingTweetDetailPrefetch(
+  requestUrl: string,
+  pagePathname: string,
+): boolean {
+  const pageStatusId = getStatusIdFromPathname(pagePathname)
+  if (!pageStatusId) return false
+  const reqId = getTweetRestIdFromRequestUrl(requestUrl)
+  return reqId !== null && reqId === pageStatusId
+}
+
 function findInstructionsArrays(node: unknown, out: AnyRecord[][] = [], depth = 0): AnyRecord[][] {
   if (!node || typeof node !== 'object' || depth > 8) return out
   if (Array.isArray(node)) {
@@ -282,6 +310,16 @@ function stripNestedTweetFields(
   }
 }
 
+function getRetweetedRestId(tweet: AnyRecord): string | undefined {
+  const legacy = tweet.legacy
+  if (!legacy || typeof legacy !== 'object') return undefined
+  const rt =
+    legacy.retweeted_status_results?.result ??
+    legacy.retweeted_status_result?.result
+  const inner = rt?.tweet ?? rt
+  return typeof inner?.rest_id === 'string' ? inner.rest_id : undefined
+}
+
 function stripTweetResult(
   result: AnyRecord | undefined,
   visited = new WeakSet<object>(),
@@ -300,7 +338,11 @@ function stripTweetResult(
 
   const legacy = tweet.legacy
   const restId = typeof tweet.rest_id === 'string' ? tweet.rest_id : undefined
-  const isPreserved = Boolean(restId && preservedTweetIds?.has(restId))
+  const retweetedRestId = getRetweetedRestId(tweet)
+  const isPreserved = Boolean(
+    (restId && preservedTweetIds?.has(restId)) ||
+      (retweetedRestId && preservedTweetIds?.has(retweetedRestId)),
+  )
 
   if (!isPreserved) {
     const isRelayTweet =

@@ -1,9 +1,6 @@
 import { eventMessager } from '@/lib/event-message'
 import { textMode } from '@/lib/plugins/textMode'
-import {
-  collectMediaTweetIds,
-  stripHomeTimelineMedia,
-} from '@/lib/utils/stripTweetMedia'
+import { createTextModeFilterController } from '@/lib/utils/textModeFilter'
 import { interceptFetch, interceptXHR, Vista } from '@rxliuli/vista'
 
 const AD_ATTR = 'data-clean-twitter-ad'
@@ -69,64 +66,20 @@ export default defineContentScript({
     // 2. Intercept HomeTimeline / HomeLatestTimeline (Classic & New X) for textMode
     // Keep the interceptor alive so toggling textMode in the popup takes effect immediately
     // on subsequent tab switches / pagination without requiring a hard reload.
-    // Remember tweets whose media was already legitimately loaded off /home (e.g. TweetDetail,
-    // media viewer, profile, notifications) in this SPA session so subsequent /home prefetches
-    // (`TweetResultByRestId`) or timeline refetches don't overwrite them back to empty media.
-    const revealedTweetIds = new Set<string>()
+    const textModeFilter = createTextModeFilterController()
     const vista = new Vista([interceptFetch, interceptXHR])
     const textModeKey = textMode().name
     vista.use(async (c, next) => {
       await next()
-      let pathname: string
-      try {
-        pathname = new URL(c.req.url, location.href).pathname
-      } catch {
-        return
-      }
-      const isHomeTimeline = /\/Home(?:Latest)?Timeline(?:Query)?$/i.test(pathname)
-      const onHomePage = location.pathname === '/home' || location.pathname === '/'
-      const isHomeTweetRefetch =
-        onHomePage && /\/TweetResultByRestId(?:Query)?$/i.test(pathname)
-      const isNonHomeGraphql =
-        !onHomePage && !isHomeTimeline && /\/graphql\//i.test(pathname)
-      if (!isHomeTimeline && !isHomeTweetRefetch && !isNonHomeGraphql) {
-        return
-      }
-      let enabled = false
-      try {
-        const config = await eventMessager.sendMessage('getConfig')
-        enabled = Boolean(config?.[textModeKey])
-      } catch {
-        return
-      }
-      if (!enabled) {
-        return
-      }
-      if (isNonHomeGraphql) {
-        try {
-          if (c.res.ok && c.res.headers.get('content-type')?.includes('json')) {
-            const json = await c.res.clone().json()
-            collectMediaTweetIds(json, revealedTweetIds)
-          }
-        } catch {
-          // Non-JSON or aborted response: ignore
-        }
-        return
-      }
-      try {
-        const json = await c.res.clone().json()
-        stripHomeTimelineMedia(json, { preservedTweetIds: revealedTweetIds })
-        const headers = new Headers(c.res.headers)
-        headers.delete('content-length')
-        headers.delete('content-encoding')
-        c.res = new Response(JSON.stringify(json), {
-          status: c.res.status,
-          statusText: c.res.statusText,
-          headers,
-        })
-      } catch {
-        // Non-JSON or aborted response: pass through unmodified
-      }
+      c.res = await textModeFilter.handleResponse({
+        requestUrl: c.req.url,
+        response: c.res,
+        getPagePathname: () => location.pathname,
+        isEnabled: async () => {
+          const config = await eventMessager.sendMessage('getConfig')
+          return Boolean(config?.[textModeKey])
+        },
+      })
     })
     vista.intercept()
   },

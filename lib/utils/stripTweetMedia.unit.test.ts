@@ -3,6 +3,9 @@ import HomeTimeline from './assets/HomeTimeline.json'
 import HomeLatestTimeline from './assets/HomeLatestTimeline.json'
 import {
   collectMediaTweetIds,
+  getStatusIdFromPathname,
+  getTweetRestIdFromRequestUrl,
+  isMatchingTweetDetailPrefetch,
   stripHomeTimelineMedia,
 } from './stripTweetMedia'
 
@@ -490,5 +493,37 @@ describe('stripHomeTimelineMedia', () => {
     expect(inner.media_entities2).toEqual([])
     expect(inner.details.display_text_range).toEqual([0, 29])
     expect(inner.url_entities[0].display_url).toBe('pic.x.com/StripMe001')
+  })
+
+  it('only treats TweetResultByRestId as matching detail navigation when restId matches current /status/<id>', () => {
+    expect(getStatusIdFromPathname('/home')).toBeNull()
+    expect(getStatusIdFromPathname('/XiaoMouzOvO')).toBeNull()
+    expect(getStatusIdFromPathname('/XiaoMouzOvO/status/2132654253584036023')).toBe(
+      '2132654253584036023',
+    )
+    expect(
+      getStatusIdFromPathname('/XiaoMouzOvO/status/2132654253584036023/photo/1'),
+    ).toBe('2132654253584036023')
+
+    const reqForB =
+      'https://api.x.com/graphql/xBkKE4nKrQakPeV3-kd3Kg/TweetResultByRestId?variables=%7B%22restId%22%3A%22809221418445438976%22%2C%22withFocalTweet%22%3Atrue%7D'
+    expect(getTweetRestIdFromRequestUrl(reqForB)).toBe('809221418445438976')
+
+    // Hover preload for tweet B on /home -> not matching
+    expect(isMatchingTweetDetailPrefetch(reqForB, '/home')).toBe(false)
+    // Hover preload for tweet B finishing AFTER clicking tweet A -> not matching!
+    expect(
+      isMatchingTweetDetailPrefetch(reqForB, '/XiaoMouzOvO/status/2132654253584036023'),
+    ).toBe(false)
+    // Clicking tweet B itself -> matching!
+    expect(
+      isMatchingTweetDetailPrefetch(reqForB, '/maimai_official/status/809221418445438976'),
+    ).toBe(true)
+    expect(
+      isMatchingTweetDetailPrefetch(
+        reqForB,
+        '/maimai_official/status/809221418445438976/photo/1',
+      ),
+    ).toBe(true)
   })
 })
