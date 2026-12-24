@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useAsync } from 'react-use'
 import { getConfig, setConfig } from '../../lib/config'
 import { pluginGroups } from '@/lib/plugins'
@@ -15,11 +15,28 @@ import { PluginOption } from '@/components/PluginOption'
 import { getFeatureUrl } from '@/lib/utils/featureUrl'
 import { ReviewPrompt } from './components/ReviewPrompt'
 
+const isSafari = import.meta.env.BROWSER === 'safari'
+const APP_NAME = isSafari ? 'CleanFeed' : 'Clean Twitter'
+
+const safariPluginLabels: Record<string, string> = {
+  hideNavGrok: 'AI Assistant',
+  hideActionGrok: 'Hide AI assistant',
+  hideFloatingGrok: 'Hide floating AI button',
+  restoreLogo: 'Classic logo',
+}
+
+function getPluginLabel(name: string, description: string): string {
+  if (isSafari && safariPluginLabels[name]) {
+    return safariPluginLabels[name]!
+  }
+  return description
+}
+
 const groupLabels: Record<keyof typeof pluginGroups, string> = {
   branding: 'Branding',
   layout: 'Layout',
   leftNavigation: 'Left Navigation',
-  tweetActions: 'Tweet Actions',
+  tweetActions: isSafari ? 'Post Actions' : 'Tweet Actions',
   contentArea: 'Content Area',
 }
 
@@ -48,10 +65,14 @@ function useConfig(): {
 export function App() {
   const { config, set, loading } = useConfig()
 
+  useEffect(() => {
+    document.title = APP_NAME
+  }, [])
+
   return (
     <div className="min-w-[320px] space-y-3 p-3">
       <header className="flex items-center justify-between">
-        <h2 className="text-lg font-bold">Clean Twitter</h2>
+        <h2 className="text-lg font-bold">{APP_NAME}</h2>
         <div className="flex items-center gap-2">
           <ThemeToggle />
           <Button
@@ -104,7 +125,7 @@ export function App() {
                           <PluginOption
                             key={plugin.name}
                             id={plugin.name}
-                            label={plugin.description}
+                            label={getPluginLabel(plugin.name, plugin.description)}
                             checked={config[plugin.name] ?? false}
                             onCheckedChange={(checked) =>
                               set({ [plugin.name]: checked })

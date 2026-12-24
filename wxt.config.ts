@@ -35,6 +35,9 @@ export default defineConfig({
       author: {
         email: 'rxliuli@gmail.com',
       },
+      action: {
+        default_title: 'Clean Twitter',
+      },
       homepage_url: 'https://store.rxliuli.com/extensions/clean-twitter/',
     }
     if (env.browser === 'firefox') {
@@ -53,10 +56,30 @@ export default defineConfig({
       manifest.author = 'rxliuli'
     }
     if (env.browser === 'safari') {
-      manifest.name = 'Clean for Twitter'
+      manifest.name = 'CleanFeed'
       manifest.description =
-        'Hide promoted posts, Grok, right sidebar, trending topics & clutter on X (Twitter). Restore the bird logo.'
+        'Hide promoted posts, AI assistants, sidebars, trending topics, and clutter from your social timeline.'
+      manifest.homepage_url = 'https://store.rxliuli.com/support/'
+      manifest.icons = {
+        '16': 'icon/safari/16.png',
+        '32': 'icon/safari/32.png',
+        '48': 'icon/safari/48.png',
+        '96': 'icon/safari/96.png',
+        '128': 'icon/safari/128.png',
+      }
+      manifest.action = {
+        ...manifest.action,
+        default_title: 'CleanFeed',
+        default_icon: manifest.icons,
+      }
     }
     return manifest
+  },
+  hooks: {
+    'build:manifestGenerated': (wxt, manifest) => {
+      if (wxt.config.browser === 'safari' && manifest.action) {
+        manifest.action.default_title = 'CleanFeed'
+      }
+    },
   },
 })

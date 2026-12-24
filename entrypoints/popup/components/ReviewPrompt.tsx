@@ -12,6 +12,9 @@ async function openExternalUrl(url: string): Promise<void> {
   window.open(url, '_blank', 'noopener,noreferrer')
 }
 
+const isSafari = import.meta.env.BROWSER === 'safari'
+const APP_NAME = isSafari ? 'CleanFeed' : 'Clean Twitter'
+
 export function ReviewPrompt() {
   const { visible, reviewUrl } = useReviewPrompt(reviewPrompt)
 
@@ -39,17 +42,17 @@ export function ReviewPrompt() {
   return (
     <div
       role="region"
-      aria-label="Review Clean Twitter"
+      aria-label={`Review ${APP_NAME}`}
       className="bg-card text-card-foreground relative flex flex-col gap-2.5 rounded-lg border p-3"
     >
       <div className="flex items-start gap-2.5 pr-6">
         <Star className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
         <div className="space-y-0.5">
           <p className="text-sm font-medium leading-tight">
-            Enjoying Clean Twitter?
+            Enjoying {APP_NAME}?
           </p>
           <p className="text-muted-foreground text-xs leading-relaxed">
-            Built by an indie dev. If it makes X calmer for you, a quick store
+            Built by an indie dev. If it makes {isSafari ? 'your feed' : 'X'} calmer for you, a quick store
             review really helps!
           </p>
         </div>
