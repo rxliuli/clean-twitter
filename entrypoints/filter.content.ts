@@ -70,10 +70,12 @@ export default defineContentScript({
     const vista = new Vista([interceptFetch, interceptXHR])
     const textModeKey = textMode().name
     vista.use(async (c, next) => {
+      const requestPathname = location.pathname
       await next()
       c.res = await textModeFilter.handleResponse({
         requestUrl: c.req.url,
         response: c.res,
+        requestPathname,
         getPagePathname: () => location.pathname,
         isEnabled: async () => {
           const config = await eventMessager.sendMessage('getConfig')

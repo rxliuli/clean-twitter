@@ -10,6 +10,7 @@ type AnyRecord = Record<string, any>
 export interface TextModeFilterContext {
   requestUrl: string
   response: Response
+  requestPathname?: string
   getPagePathname: () => string
   isEnabled: () => Promise<boolean>
 }
@@ -72,6 +73,8 @@ export function createTextModeFilterController(): TextModeFilterController {
       return ctx.response
     }
 
+    const initialPathname = ctx.requestPathname ?? ctx.getPagePathname()
+    const startedOnHome = isHomePathname(initialPathname)
     const pagePathname = ctx.getPagePathname()
     const onHomePage = isHomePathname(pagePathname)
     // Skip non-Home/non-TweetResultByRestId GraphQL requests while still on /home
@@ -118,7 +121,10 @@ export function createTextModeFilterController(): TextModeFilterController {
       const matchesActiveStatusPage =
         pageStatusId !== null && targetRestId !== null && targetRestId === pageStatusId
 
-      if (matchesActiveStatusPage) {
+      // Only strip TweetResultByRestId prefetches that started on or resolved on /home
+      // (and don't match the active status page). Hover prefetches initiated and resolved
+      // on non-/home pages (e.g. SSR-hydrated status replies or profiles) must pass through.
+      if (matchesActiveStatusPage || (!startedOnHome && !latestOnHome)) {
         collectMediaTweetIds(json, revealedTweetIds)
         return ctx.response
       }

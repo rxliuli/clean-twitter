@@ -154,6 +154,7 @@ describe('createTextModeFilterController — edge-case matrix', () => {
     const res = await controller.handleResponse({
       requestUrl: makeTweetByRestIdUrl('201'),
       response: makeTweetByRestIdResponse(makeRelayMediaTweet('201', 'Hover me')),
+      requestPathname: '/home',
       getPagePathname: () => '/home',
       isEnabled: async () => true,
     })
@@ -164,7 +165,7 @@ describe('createTextModeFilterController — edge-case matrix', () => {
     expect(controller.revealedTweetIds.has('201')).toBe(false)
   })
 
-  it('RACE: hovering tweet B on /home then clicking tweet A / profile / notifications still strips stray TweetResultByRestId(B)', async () => {
+  it('RACE: hovering tweet B on /home (or /) then clicking tweet A / profile / notifications still strips stray TweetResultByRestId(B)', async () => {
     const destinations = [
       '/XiaoMouzOvO/status/999001',
       '/XiaoMouzOvO',
@@ -173,30 +174,34 @@ describe('createTextModeFilterController — edge-case matrix', () => {
       '/search',
     ]
 
-    for (const destPath of destinations) {
-      const controller = createTextModeFilterController()
-      // Tweet B's hover preload resolves AFTER location.pathname already changed to destPath
-      const res = await controller.handleResponse({
-        requestUrl: makeTweetByRestIdUrl('809221418445438976'),
-        response: makeTweetByRestIdResponse(
-          makeRelayMediaTweet('809221418445438976', 'Quoted maimai tweet'),
-        ),
-        getPagePathname: () => destPath,
-        isEnabled: async () => true,
-      })
-      const json = await res.json()
-      const tweet = json.data.tweet_result_by_rest_id.result
-      expect(tweet.media_entities2).toEqual([])
-      expect(tweet.url_entities[0].display_url).toBe('pic.x.com/Code809221418445438976')
-      expect(controller.revealedTweetIds.has('809221418445438976')).toBe(false)
+    for (const originPath of ['/home', '/']) {
+      for (const destPath of destinations) {
+        const controller = createTextModeFilterController()
+        // Tweet B's hover preload started on /home and resolves AFTER location.pathname changed to destPath
+        const res = await controller.handleResponse({
+          requestUrl: makeTweetByRestIdUrl('809221418445438976'),
+          response: makeTweetByRestIdResponse(
+            makeRelayMediaTweet('809221418445438976', 'Quoted maimai tweet'),
+          ),
+          requestPathname: originPath,
+          getPagePathname: () => destPath,
+          isEnabled: async () => true,
+        })
+        const json = await res.json()
+        const tweet = json.data.tweet_result_by_rest_id.result
+        expect(tweet.media_entities2).toEqual([])
+        expect(tweet.url_entities[0].display_url).toBe('pic.x.com/Code809221418445438976')
+        expect(controller.revealedTweetIds.has('809221418445438976')).toBe(false)
+      }
     }
   })
 
-  it('RACE: clicking into tweet A allows matching TweetResultByRestId(A) — including POST without query vars', async () => {
+  it('RACE: clicking into tweet A from /home allows matching TweetResultByRestId(A) — including POST without query vars', async () => {
     const controller = createTextModeFilterController()
     const res = await controller.handleResponse({
       requestUrl: makeTweetByRestIdUrl('301', true),
       response: makeTweetByRestIdResponse(makeRelayMediaTweet('301', 'Focal post')),
+      requestPathname: '/home',
       getPagePathname: () => '/alice/status/301',
       isEnabled: async () => true,
     })
@@ -205,6 +210,111 @@ describe('createTextModeFilterController — edge-case matrix', () => {
     expect(tweet.media_entities2).toHaveLength(1)
     expect(tweet.url_entities).toEqual([])
     expect(controller.revealedTweetIds.has('301')).toBe(true)
+  })
+
+  it('keeps reply images intact when hovering replies on an SSR-hydrated tweet detail page', async () => {
+    const controller = createTextModeFilterController()
+    const detailPath = '/poteto/status/2126754224843473374'
+    const replyWithQuote = makeRelayMediaTweet('2126772887411704180', 'Reply with photo', 'ReplyImg', {
+      quoted_tweet_results: {
+        result: makeRelayMediaTweet('2126772887411709999', 'Quoted photo', 'QuotedImg'),
+      },
+    })
+    const originalRes = makeTweetByRestIdResponse(replyWithQuote)
+
+    // Direct load/reload: revealedTweetIds is empty because SSR did not issue TweetDetail
+    expect(controller.revealedTweetIds.size).toBe(0)
+
+    const res = await controller.handleResponse({
+      requestUrl: makeTweetByRestIdUrl('2126772887411704180'),
+      response: originalRes,
+      requestPathname: detailPath,
+      getPagePathname: () => detailPath,
+      isEnabled: async () => true,
+    })
+
+    expect(res).toBe(originalRes)
+    const json = await res.json()
+    const tweet = json.data.tweet_result_by_rest_id.result
+    expect(tweet.media_entities2).toHaveLength(1)
+    expect(tweet.url_entities).toEqual([])
+    expect(tweet.quoted_tweet_results.result.media_entities2).toHaveLength(1)
+    expect(controller.revealedTweetIds.has('2126772887411704180')).toBe(true)
+    expect(controller.revealedTweetIds.has('2126772887411709999')).toBe(true)
+  })
+
+  it('allows TweetResultByRestId hover prefetches initiated and resolved on non-/home pages and remembers their media', async () => {
+    const nonHomePages = ['/alice', '/notifications', '/i/bookmarks', '/search']
+
+    for (const [idx, pagePath] of nonHomePages.entries()) {
+      const controller = createTextModeFilterController()
+      const tweetId = `91000${idx}`
+      const originalRes = makeTweetByRestIdResponse(makeRelayMediaTweet(tweetId, 'Off-home media'))
+
+      const res = await controller.handleResponse({
+        requestUrl: makeTweetByRestIdUrl(tweetId),
+        response: originalRes,
+        requestPathname: pagePath,
+        getPagePathname: () => pagePath,
+        isEnabled: async () => true,
+      })
+
+      expect(res).toBe(originalRes)
+      expect((await res.json()).data.tweet_result_by_rest_id.result.media_entities2).toHaveLength(1)
+      expect(controller.revealedTweetIds.has(tweetId)).toBe(true)
+
+      // Returning to /home preserves that already-viewed media
+      const homeRes = await controller.handleResponse({
+        requestUrl: 'https://api.x.com/graphql/p6Si3tN_kmcdVtGikgkD0w/HomeTimeline',
+        response: makeHomeTimelineResponse([makeRelayMediaTweet(tweetId, 'Off-home media')]),
+        requestPathname: '/home',
+        getPagePathname: () => '/home',
+        isEnabled: async () => true,
+      })
+      const homeTweet =
+        (await homeRes.json()).data.home.home_timeline_urt.instructions[0].entries[0].content
+          .itemContent.tweet_results.result
+      expect(homeTweet.media_entities2).toHaveLength(1)
+    }
+  })
+
+  it('RACE: hovering an unrevealed tweet on a non-/home page then navigating back to /home before resolution still strips it', async () => {
+    const controller = createTextModeFilterController()
+    const res = await controller.handleResponse({
+      requestUrl: makeTweetByRestIdUrl('920001'),
+      response: makeTweetByRestIdResponse(makeRelayMediaTweet('920001', 'Resolved on home')),
+      requestPathname: '/poteto/status/2126754224843473374',
+      getPagePathname: () => '/home',
+      isEnabled: async () => true,
+    })
+
+    const json = await res.json()
+    const tweet = json.data.tweet_result_by_rest_id.result
+    expect(tweet.media_entities2).toEqual([])
+    expect(tweet.url_entities[0].display_url).toBe('pic.x.com/Code920001')
+    expect(controller.revealedTweetIds.has('920001')).toBe(false)
+  })
+
+  it('RACE: route switches away from /home while config check is awaiting still strips /home-originated hover prefetch', async () => {
+    const controller = createTextModeFilterController()
+    let currentPathname = '/home'
+
+    const res = await controller.handleResponse({
+      requestUrl: makeTweetByRestIdUrl('930001'),
+      response: makeTweetByRestIdResponse(makeRelayMediaTweet('930001', 'Home hover in flight')),
+      requestPathname: '/home',
+      getPagePathname: () => currentPathname,
+      isEnabled: async () => {
+        currentPathname = '/poteto/status/2126754224843473374'
+        return true
+      },
+    })
+
+    const json = await res.json()
+    const tweet = json.data.tweet_result_by_rest_id.result
+    expect(tweet.media_entities2).toEqual([])
+    expect(tweet.url_entities[0].display_url).toBe('pic.x.com/Code930001')
+    expect(controller.revealedTweetIds.has('930001')).toBe(false)
   })
 
   it('preserves viewed media across returning to /home, tab return TweetResultByRestId, and HomeTimeline pagination', async () => {
