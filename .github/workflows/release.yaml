@@ -89,7 +89,7 @@ jobs:
     needs: version
     if: needs.version.outputs.changed == 'true'
     # Xcode 27 (iOS 27 SDK) is required for App Store uploads from April 2027 (ITMS-90725).
-    runs-on: xcode-27
+    runs-on: [self-hosted, macOS, ARM64, xcode-27]
     timeout-minutes: 15
     continue-on-error: true
     steps:
