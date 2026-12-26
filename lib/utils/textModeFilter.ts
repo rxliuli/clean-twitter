@@ -32,6 +32,22 @@ export function isTweetResultByRestIdEndpoint(pathname: string): boolean {
   return /\/TweetResultByRestId(?:Query)?$/i.test(pathname)
 }
 
+export function isCreateTweetEndpoint(pathname: string): boolean {
+  return /\/(?:Create(?:Note)?Tweet|createTweetNoteTweetMutation)(?:Mutation)?$/i.test(
+    pathname,
+  )
+}
+
+function getCreatedTweetRestId(data: AnyRecord | undefined): string | null {
+  const tweetResults =
+    data?.data?.create_tweet?.tweet_results ??
+    data?.data?.notetweet_create?.tweet_results
+  const result = tweetResults?.result
+  const tweet = result?.tweet ?? result
+  const restId = tweet?.rest_id ?? tweetResults?.rest_id
+  return typeof restId === 'string' && restId ? restId : null
+}
+
 function getTweetRestIdFromResponseData(data: AnyRecord | undefined): string | null {
   const result =
     data?.data?.tweet_result_by_rest_id?.result ?? data?.data?.tweetResult?.result
@@ -68,8 +84,9 @@ export function createTextModeFilterController(): TextModeFilterController {
 
     const isHomeTimeline = isHomeTimelineEndpoint(endpointPathname)
     const isTweetByRestId = isTweetResultByRestIdEndpoint(endpointPathname)
+    const isCreateTweet = isCreateTweetEndpoint(endpointPathname)
     const isGraphql = /\/graphql\//i.test(endpointPathname)
-    if (!isHomeTimeline && !isTweetByRestId && !isGraphql) {
+    if (!isHomeTimeline && !isTweetByRestId && !isCreateTweet && !isGraphql) {
       return ctx.response
     }
 
@@ -77,8 +94,8 @@ export function createTextModeFilterController(): TextModeFilterController {
     const startedOnHome = isHomePathname(initialPathname)
     const pagePathname = ctx.getPagePathname()
     const onHomePage = isHomePathname(pagePathname)
-    // Skip non-Home/non-TweetResultByRestId GraphQL requests while still on /home
-    if (!isHomeTimeline && !isTweetByRestId && onHomePage) {
+    // Skip non-Home/non-TweetResultByRestId/non-CreateTweet GraphQL requests while still on /home
+    if (!isHomeTimeline && !isTweetByRestId && !isCreateTweet && onHomePage) {
       return ctx.response
     }
 
@@ -107,6 +124,15 @@ export function createTextModeFilterController(): TextModeFilterController {
     // are evaluated against the latest active route.
     const latestPathname = ctx.getPagePathname()
     const latestOnHome = isHomePathname(latestPathname)
+
+    if (isCreateTweet) {
+      const createdRestId = getCreatedTweetRestId(json)
+      if (createdRestId) {
+        revealedTweetIds.add(createdRestId)
+      }
+      collectMediaTweetIds(json, revealedTweetIds)
+      return ctx.response
+    }
 
     if (isHomeTimeline) {
       stripHomeTimelineMedia(json, { preservedTweetIds: revealedTweetIds })
