@@ -560,4 +560,190 @@ describe('createTextModeFilterController — edge-case matrix', () => {
     })
     expect(handledErr).toBe(errRes)
   })
+
+  it('preserves a newly posted media tweet on /home across HomeTimeline, HomeLatestTimelineQuery, and TweetResultByRestId refetches', async () => {
+    const controller = createTextModeFilterController()
+    const isEnabled = async () => true
+    const createdTweet = makeRelayMediaTweet('950001', 'Fresh post with photo', 'ZPt2rGz7dk')
+    const createRes = new Response(
+      JSON.stringify({
+        data: {
+          create_tweet: {
+            tweet_results: {
+              rest_id: '950001',
+              result: createdTweet,
+            },
+          },
+        },
+      }),
+      { status: 200, headers: { 'content-type': 'application/json' } },
+    )
+
+    // 1. User posts a tweet with an image directly from the /home composer
+    const handledCreate = await controller.handleResponse({
+      requestUrl: 'https://api.x.com/graphql/YXGbXa3S51HkZ2icHEo4yQ/CreateTweet',
+      response: createRes,
+      requestPathname: '/home',
+      getPagePathname: () => '/home',
+      isEnabled,
+    })
+    expect(handledCreate).toBe(createRes)
+    expect(controller.revealedTweetIds.has('950001')).toBe(true)
+
+    // 2. Returning to tab / foreground poll triggers HomeTimeline containing both the new post and another unviewed post
+    const homeRes = await controller.handleResponse({
+      requestUrl: 'https://api.x.com/graphql/2c6tmlXp4P7qsDigv9x-cQ/HomeTimeline',
+      response: makeHomeTimelineResponse([
+        makeRelayMediaTweet('950001', 'Fresh post with photo', 'ZPt2rGz7dk'),
+        makeRelayMediaTweet('950002', 'Other feed post', 'Other950002'),
+      ]),
+      requestPathname: '/home',
+      getPagePathname: () => '/home',
+      isEnabled,
+    })
+    const homeEntries = (await homeRes.json()).data.home.home_timeline_urt.instructions[0].entries
+    const ownInHome = homeEntries[0].content.itemContent.tweet_results.result
+    const otherInHome = homeEntries[1].content.itemContent.tweet_results.result
+    expect(ownInHome.media_entities2).toHaveLength(1)
+    expect(ownInHome.url_entities).toEqual([])
+    expect(otherInHome.media_entities2).toEqual([])
+    expect(otherInHome.url_entities[0].display_url).toBe('pic.x.com/Other950002')
+
+    // 3. Switching to Following (HomeLatestTimelineQuery) also preserves the newly posted tweet
+    const latestRes = await controller.handleResponse({
+      requestUrl: 'https://api.x.com/graphql/npRVtzkWXZcJd8ynGJ61-A/HomeLatestTimelineQuery',
+      response: makeHomeTimelineResponse([
+        makeRelayMediaTweet('950001', 'Fresh post with photo', 'ZPt2rGz7dk'),
+      ]),
+      requestPathname: '/home',
+      getPagePathname: () => '/home',
+      isEnabled,
+    })
+    const ownInLatest =
+      (await latestRes.json()).data.home.home_timeline_urt.instructions[0].entries[0].content
+        .itemContent.tweet_results.result
+    expect(ownInLatest.media_entities2).toHaveLength(1)
+
+    // 4. Hovering the newly posted tweet on /home (TweetResultByRestId) keeps its image intact
+    const hoverRes = await controller.handleResponse({
+      requestUrl: makeTweetByRestIdUrl('950001'),
+      response: makeTweetByRestIdResponse(
+        makeRelayMediaTweet('950001', 'Fresh post with photo', 'ZPt2rGz7dk'),
+      ),
+      requestPathname: '/home',
+      getPagePathname: () => '/home',
+      isEnabled,
+    })
+    const ownInHover = (await hoverRes.json()).data.tweet_result_by_rest_id.result
+    expect(ownInHover.media_entities2).toHaveLength(1)
+    expect(ownInHover.url_entities).toEqual([])
+  })
+
+  it('preserves long-tweet creation mutations (createTweetNoteTweetMutation / CreateNoteTweet) and /compose/post return-to-home races', async () => {
+    const controller = createTextModeFilterController()
+    const isEnabled = async () => true
+
+    // New X long-tweet mutation with TweetWithVisibilityResults wrapper
+    const noteRes = new Response(
+      JSON.stringify({
+        data: {
+          notetweet_create: {
+            tweet_results: {
+              result: {
+                __typename: 'TweetWithVisibilityResults',
+                tweet: makeRelayMediaTweet('960001', 'Long note tweet', 'Note960001'),
+              },
+            },
+          },
+        },
+      }),
+      { status: 200, headers: { 'content-type': 'application/json' } },
+    )
+    await controller.handleResponse({
+      requestUrl: 'https://api.x.com/graphql/abc123/createTweetNoteTweetMutation',
+      response: noteRes,
+      requestPathname: '/home',
+      getPagePathname: () => '/home',
+      isEnabled,
+    })
+    expect(controller.revealedTweetIds.has('960001')).toBe(true)
+
+    // Classic X CreateNoteTweet with tweet_results.rest_id fallback
+    const classicNoteRes = new Response(
+      JSON.stringify({
+        data: {
+          notetweet_create: {
+            tweet_results: {
+              rest_id: '960003',
+              result: { __typename: 'Tweet' },
+            },
+          },
+        },
+      }),
+      { status: 200, headers: { 'content-type': 'application/json' } },
+    )
+    await controller.handleResponse({
+      requestUrl: 'https://x.com/i/api/graphql/xyz789/CreateNoteTweet',
+      response: classicNoteRes,
+      requestPathname: '/home',
+      getPagePathname: () => '/home',
+      isEnabled,
+    })
+    expect(controller.revealedTweetIds.has('960003')).toBe(true)
+
+    // Modal /compose/post closes back to /home before CreateTweet resolves, and card is enriched later
+    let currentPathname = '/compose/post'
+    const modalRes = new Response(
+      JSON.stringify({
+        data: {
+          create_tweet: {
+            tweet_results: {
+              result: {
+                __typename: 'Tweet',
+                rest_id: '960002',
+                details: { full_text: 'Check this link https://t.co/Card960002', display_text_range: [0, 39] },
+                media_entities2: [],
+                card_results: null,
+              },
+            },
+          },
+        },
+      }),
+      { status: 200, headers: { 'content-type': 'application/json' } },
+    )
+    await controller.handleResponse({
+      requestUrl: 'https://api.x.com/graphql/YXGbXa3S51HkZ2icHEo4yQ/CreateTweet',
+      response: modalRes,
+      requestPathname: '/compose/post',
+      getPagePathname: () => currentPathname,
+      isEnabled: async () => {
+        currentPathname = '/home'
+        return isEnabled()
+      },
+    })
+    expect(controller.revealedTweetIds.has('960002')).toBe(true)
+
+    // Later HomeTimeline returns 960002 with an enriched card_results -> preserved
+    const enrichedHomeRes = await controller.handleResponse({
+      requestUrl: 'https://api.x.com/graphql/2c6tmlXp4P7qsDigv9x-cQ/HomeTimeline',
+      response: makeHomeTimelineResponse([
+        {
+          __typename: 'Tweet',
+          rest_id: '960002',
+          details: { full_text: 'Check this link https://t.co/Card960002', display_text_range: [0, 39] },
+          media_entities2: [],
+          card_results: { result: { legacy: { name: 'summary_large_image' } } },
+        },
+      ]),
+      requestPathname: '/home',
+      getPagePathname: () => '/home',
+      isEnabled,
+    })
+    const enrichedTweet =
+      (await enrichedHomeRes.json()).data.home.home_timeline_urt.instructions[0].entries[0].content
+        .itemContent.tweet_results.result
+    expect(enrichedTweet.card_results).toEqual({
+      result: { legacy: { name: 'summary_large_image' } },
+    })
+  })
 })
