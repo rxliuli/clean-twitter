@@ -34,6 +34,7 @@ import { hideTodayNews } from './hideTodayNews'
 import { hideActionGrok } from './hideActionGrok'
 import { hideActionBookmarks } from './hideActionBookmarks'
 import { hideActionRepostCount } from './hideActionRepostCount'
+import { hideActionLikeCount } from './hideActionLikeCount'
 import { hideNavAds } from './hideNavAds'
 import { hideWhoToFollow } from './hideWhoToFollow'
 import { hideNotificationRecommendation } from './hideNotificationRecommendation'
@@ -70,6 +71,7 @@ export const pluginGroups = {
     hideActionAnalytics(),
     hideActionBookmarks(),
     hideActionRepostCount(),
+    hideActionLikeCount(),
   ],
   contentArea: [
     hideSearchExplore(),

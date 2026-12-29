@@ -36,7 +36,7 @@ Hide any of the following items from the left sidebar:
 
 Hide action buttons below individual tweets:
 
-- **Grok** · **Analytics** · **Bookmarks** · **Repost count**
+- **Grok** · **Analytics** · **Bookmarks** · **Repost count** · **Like count**
 
 ## 🎉 Demo
 

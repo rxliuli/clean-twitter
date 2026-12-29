@@ -13,6 +13,7 @@ import { hideActionGrok } from './plugins/hideActionGrok'
 import { hideActionAnalytics } from './plugins/hideActionAnalytics'
 import { hideActionBookmarks } from './plugins/hideActionBookmarks'
 import { hideActionRepostCount } from './plugins/hideActionRepostCount'
+import { hideActionLikeCount } from './plugins/hideActionLikeCount'
 import { hideForYou } from './plugins/hideForYou'
 import { textMode } from './plugins/textMode'
 
@@ -31,6 +32,7 @@ const disabledByDefault = new Set(
     hideActionAnalytics(),
     hideActionBookmarks(),
     hideActionRepostCount(),
+    hideActionLikeCount(),
     hideForYou(),
     textMode(),
   ].map((it) => it.name),
