@@ -7,8 +7,11 @@ export function hideActionLikeCount(): BasePlugin {
     description: 'Hide Like count',
     init() {
       hideElement([
+        // Classic X
         '[data-testid="like"] [data-testid="app-text-transition-container"]',
         '[data-testid="unlike"] [data-testid="app-text-transition-container"]',
+        // New X (Relay)
+        '[data-engagement-action="like"] .x-engagement-pill > span:has(.x-animated-count-visual)',
       ])
     },
   }
