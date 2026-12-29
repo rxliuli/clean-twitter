@@ -12,6 +12,7 @@ import { hideNavXMoney } from './plugins/hideNavXMoney'
 import { hideActionGrok } from './plugins/hideActionGrok'
 import { hideActionAnalytics } from './plugins/hideActionAnalytics'
 import { hideActionBookmarks } from './plugins/hideActionBookmarks'
+import { hideActionRepostCount } from './plugins/hideActionRepostCount'
 import { hideForYou } from './plugins/hideForYou'
 import { textMode } from './plugins/textMode'
 
@@ -29,6 +30,7 @@ const disabledByDefault = new Set(
     hideActionGrok(),
     hideActionAnalytics(),
     hideActionBookmarks(),
+    hideActionRepostCount(),
     hideForYou(),
     textMode(),
   ].map((it) => it.name),
