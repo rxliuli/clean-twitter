@@ -8,6 +8,7 @@ import { hideFloatingChat } from './plugins/hideFloatingChat'
 import { hideNavHistory } from './plugins/hideHistory'
 import { hideNavProfile } from './plugins/hideNavProfile'
 import { hideNavMore } from './plugins/hideNavMore'
+import { hideNavXMoney } from './plugins/hideNavXMoney'
 import { hideActionGrok } from './plugins/hideActionGrok'
 import { hideActionAnalytics } from './plugins/hideActionAnalytics'
 import { hideActionBookmarks } from './plugins/hideActionBookmarks'
@@ -24,6 +25,7 @@ const disabledByDefault = new Set(
     hideNavHistory(),
     hideNavProfile(),
     hideNavMore(),
+    hideNavXMoney(),
     hideActionGrok(),
     hideActionAnalytics(),
     hideActionBookmarks(),
