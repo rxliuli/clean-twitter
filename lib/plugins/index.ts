@@ -16,6 +16,7 @@ import { hideNavHistory } from './hideHistory'
 import { hideNavLists } from './hideNavLists'
 import { hideNavCommunities } from './hideCommunities'
 import { hideNavPremium } from './hideNavPremium'
+import { hideNavXMoney } from './hideNavXMoney'
 import { hideNavGrok } from './hideNavGrok'
 import { hideNavProfile } from './hideNavProfile'
 import { hideNavCreatorStudio } from './hideNavCreatorStudio'
@@ -32,10 +33,12 @@ import { hideAdvertisement } from './hideAdvertisement'
 import { hideTodayNews } from './hideTodayNews'
 import { hideActionGrok } from './hideActionGrok'
 import { hideActionBookmarks } from './hideActionBookmarks'
+import { hideActionRepostCount } from './hideActionRepostCount'
 import { hideActionLikeCount } from './hideActionLikeCount'
 import { hideNavAds } from './hideNavAds'
 import { hideWhoToFollow } from './hideWhoToFollow'
 import { hideNotificationRecommendation } from './hideNotificationRecommendation'
+import { hideForYou } from './hideForYou'
 import { textMode } from './textMode'
 
 export const pluginGroups = {
@@ -56,6 +59,7 @@ export const pluginGroups = {
     hideNavHistory(),
     hideNavCommunities(),
     hideNavPremium(),
+    hideNavXMoney(),
     hideNavProfile(),
     hideNavCreatorStudio(),
     hideNavAds(),
@@ -66,6 +70,7 @@ export const pluginGroups = {
     hideActionGrok(),
     hideActionAnalytics(),
     hideActionBookmarks(),
+    hideActionRepostCount(),
     hideActionLikeCount(),
   ],
   contentArea: [
@@ -75,6 +80,7 @@ export const pluginGroups = {
     hideTodayNews(),
     hideWhoToFollow(),
     hideNotificationRecommendation(),
+    hideForYou(),
     textMode(),
   ],
 }
