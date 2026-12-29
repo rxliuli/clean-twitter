@@ -4,7 +4,7 @@ import type { BasePlugin } from './plugin'
 export const FOR_YOU_ATTR = 'data-clean-twitter-for-you'
 const CSS_TAG = 'hideForYou'
 const EXCLUDED_TABLIST_ANCESTOR =
-  'aside, [role="dialog"], [data-testid="sheetDialog"], [data-slot="xds-dock-window"]'
+  'aside, [role="dialog"], [data-testid="sheetDialog"]'
 const CLICK_COOLDOWN_MS = 250
 const MAX_CLICK_ATTEMPTS = 5
 const RETRY_DELAY_MS = 300
@@ -14,11 +14,7 @@ export function isHomePathname(pathname: string): boolean {
 }
 
 export function isTabSelected(tab: Element): boolean {
-  return (
-    tab.getAttribute('aria-selected') === 'true' ||
-    tab.getAttribute('data-state') === 'active' ||
-    tab.getAttribute('aria-current') === 'page'
-  )
+  return tab.getAttribute('aria-selected') === 'true'
 }
 
 export function getTabContainer(

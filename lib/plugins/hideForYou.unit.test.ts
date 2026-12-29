@@ -235,19 +235,14 @@ describe('isHomePathname', () => {
 })
 
 describe('isTabSelected', () => {
-  it('detects selected state across ARIA and data-state attributes', () => {
-    const ariaSelected = createFakeElement('a', { 'aria-selected': 'true' })
-    const dataActive = createFakeElement('button', { 'data-state': 'active' })
-    const ariaCurrent = createFakeElement('a', { 'aria-current': 'page' })
-    const inactive = createFakeElement('a', {
-      'aria-selected': 'false',
-      'data-state': 'inactive',
-    })
+  it('detects selected state via aria-selected', () => {
+    const selected = createFakeElement('a', { 'aria-selected': 'true' })
+    const unselected = createFakeElement('a', { 'aria-selected': 'false' })
+    const missing = createFakeElement('a')
 
-    expect(isTabSelected(ariaSelected as unknown as Element)).toBe(true)
-    expect(isTabSelected(dataActive as unknown as Element)).toBe(true)
-    expect(isTabSelected(ariaCurrent as unknown as Element)).toBe(true)
-    expect(isTabSelected(inactive as unknown as Element)).toBe(false)
+    expect(isTabSelected(selected as unknown as Element)).toBe(true)
+    expect(isTabSelected(unselected as unknown as Element)).toBe(false)
+    expect(isTabSelected(missing as unknown as Element)).toBe(false)
   })
 })
 
@@ -266,10 +261,10 @@ describe('getTabContainer', () => {
     ).toBe(wrappers[0])
   })
 
-  it('resolves New X direct tabs under tablist', () => {
+  it('resolves direct tabs under tablist', () => {
     const { tablist, tabs } = createFakeTablist([
-      { 'data-state': 'active' },
-      { 'data-state': 'inactive' },
+      { 'aria-selected': 'true' },
+      { 'aria-selected': 'false' },
     ])
     expect(
       getTabContainer(
@@ -282,7 +277,7 @@ describe('getTabContainer', () => {
 
   it('stops before shared inner flex wrapper when tabs are direct children', () => {
     const { tablist, tabs } = createFakeTablist(
-      [{ 'data-state': 'active' }, { 'data-state': 'inactive' }],
+      [{ 'aria-selected': 'true' }, { 'aria-selected': 'false' }],
       { sharedWrapper: true },
     )
     expect(
