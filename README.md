@@ -22,6 +22,7 @@ Clean up unnecessary elements on X (Twitter) and enjoy a cleaner, more focused e
 - **Hide Discover More** - Remove the "Discover more" section below tweets
 - **Hide Today News** - Remove the "Today's News" widget
 - **Hide Notification Recommendation** - Remove recommended posts from notifications
+- **Hide For You** - Hide the "For You" tab on the home timeline and default to "Following"
 - **Hide Search Explore** - Remove the Explore section on search result pages
 - **Hide App Download** - Remove the "get the app" banner
 
