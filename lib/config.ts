@@ -11,6 +11,7 @@ import { hideNavMore } from './plugins/hideNavMore'
 import { hideActionGrok } from './plugins/hideActionGrok'
 import { hideActionAnalytics } from './plugins/hideActionAnalytics'
 import { hideActionBookmarks } from './plugins/hideActionBookmarks'
+import { hideActionLikeCount } from './plugins/hideActionLikeCount'
 import { textMode } from './plugins/textMode'
 
 const disabledByDefault = new Set(
@@ -26,6 +27,7 @@ const disabledByDefault = new Set(
     hideActionGrok(),
     hideActionAnalytics(),
     hideActionBookmarks(),
+    hideActionLikeCount(),
     textMode(),
   ].map((it) => it.name),
 )
