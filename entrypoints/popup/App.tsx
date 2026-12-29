@@ -20,6 +20,7 @@ const APP_NAME = isSafari ? 'CleanFeed' : 'Clean Twitter'
 
 const safariPluginLabels: Record<string, string> = {
   hideNavGrok: 'AI Assistant',
+  hideNavXMoney: 'Money',
   hideActionGrok: 'Hide AI assistant',
   hideFloatingGrok: 'Hide floating AI button',
   restoreLogo: 'Classic logo',

@@ -16,6 +16,7 @@ import { hideNavHistory } from './hideHistory'
 import { hideNavLists } from './hideNavLists'
 import { hideNavCommunities } from './hideCommunities'
 import { hideNavPremium } from './hideNavPremium'
+import { hideNavXMoney } from './hideNavXMoney'
 import { hideNavGrok } from './hideNavGrok'
 import { hideNavProfile } from './hideNavProfile'
 import { hideNavCreatorStudio } from './hideNavCreatorStudio'
@@ -55,6 +56,7 @@ export const pluginGroups = {
     hideNavHistory(),
     hideNavCommunities(),
     hideNavPremium(),
+    hideNavXMoney(),
     hideNavProfile(),
     hideNavCreatorStudio(),
     hideNavAds(),
