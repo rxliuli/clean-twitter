@@ -7,8 +7,11 @@ export function hideActionRepostCount(): BasePlugin {
     description: 'Hide Repost count',
     init() {
       hideElement([
+        // Classic X
         '[data-testid="retweet"] [data-testid="app-text-transition-container"]',
         '[data-testid="unretweet"] [data-testid="app-text-transition-container"]',
+        // New X (Relay)
+        '[data-engagement-action="retweet"] .x-engagement-pill > span:has(.x-animated-count-visual)',
       ])
     },
   }
